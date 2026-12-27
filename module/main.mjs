@@ -57,8 +57,8 @@ Hooks.once("init", () => {
   Items.registerSheet(ID, GearSheet, { makeDefault: true, label: "Objeto" });
 
   const font = (n, f, w = "400") => (CONFIG.fontDefinitions[n] ??= { editor: true, fonts: [] }).fonts.push({ urls: [`systems/${ID}/fonts/${f}.woff2`], weight: w });
-  font("Pirata One", "pirata-one-400"); font("Grenze Gotisch", "grenze-gotisch-700", "700"); font("Saira Stencil One", "saira-stencil-one-400");
-  font("Alegreya", "alegreya-400"); font("Alegreya", "alegreya-700", "700"); font("Alegreya Sans", "alegreya-sans-400"); font("Alegreya Sans", "alegreya-sans-700", "700"); font("Chakra Petch", "chakra-petch-400"); font("Chakra Petch", "chakra-petch-700", "700");
+  font("IM Fell English SC", "im-fell-english-sc-400"); font("Alegreya", "alegreya-400"); font("Alegreya", "alegreya-700", "700"); font("Aldrich", "aldrich-400");
+  font("Archivo Narrow", "archivo-narrow-400"); font("Archivo Narrow", "archivo-narrow-700", "700"); font("Barlow Condensed", "barlow-condensed-400"); font("Barlow Condensed", "barlow-condensed-700", "700");
 
   const key = (k, name, code, run, shift = true) => game.keybindings.register(ID, k, { name, editable: [{ key: code, modifiers: shift ? ["Shift"] : [] }], onDown: () => { run(); return true; } });
   const doIt = (k) => () => { if (M.selected()) M.action(k, {}); };

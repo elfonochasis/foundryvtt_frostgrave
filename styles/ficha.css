@@ -1,22 +1,8 @@
 /* Ficha de figura, a partir del lenguaje gráfico de cada manual: hoja de mago impresa (fg1), portada helada y página de piedra (fg2), chapa y pantalla (sg). Ver DESIGN.md */
-@font-face { font-family: "IM Fell English SC"; src: url("../fonts/im-fell-english-sc-400.woff2") format("woff2"); unicode-range: U+20-2F, U+3A-FFFF; }
-@font-face { font-family: "IM Fell English"; font-style: italic; src: url("../fonts/im-fell-english-400i.woff2") format("woff2"); unicode-range: U+20-2F, U+3A-FFFF; }
-@font-face { font-family: "Archivo Narrow"; font-weight: 400; src: url("../fonts/archivo-narrow-400.woff2") format("woff2"); }
-@font-face { font-family: "Archivo Narrow"; font-weight: 700; src: url("../fonts/archivo-narrow-700.woff2") format("woff2"); }
-@font-face { font-family: "Aldrich"; src: url("../fonts/aldrich-400.woff2") format("woff2"); }
-@font-face { font-family: "Barlow Condensed"; font-weight: 400; src: url("../fonts/barlow-condensed-400.woff2") format("woff2"); }
-@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("../fonts/barlow-condensed-700.woff2") format("woff2"); }
 
-/* Las cifras antiguas de IM Fell confunden 0 y 1 con letras: los números salen de Alegreya */
 /* tinta · tenue: etiquetas · raya: tablas · barra: cabeceras · viva: acción · alarma: malas noticias · sobre: texto encima de viva y alarma */
-.fgt.fg-figure.fgt-fg1 { --fondo: #f7f9fd; --tinta: #17161b; --tenue: #4f5468; --raya: #9399ad; --barra: #c6cfe5; --celda: #fffffff0; --viva: #174f80; --alarma: #a8301f; --sobre: #fff; --titulo: "IM Fell English SC", "Alegreya", serif; --datos: "Archivo Narrow", sans-serif; }
-.fgt.fg-figure.fgt-fg2 { --fondo: #f1f1f0; --tinta: #1a1a1c; --tenue: #55585e; --raya: #8d9095; --barra: #bcc9e0; --celda: #ffffffb0; --viva: #14497a; --alarma: #a02c1c; --sobre: #fff; --titulo: "IM Fell English SC", "Alegreya", serif; --datos: "Archivo Narrow", sans-serif; }
-.fgt.fg-figure.fgt-sg { --fondo: #cfd1d4; --tinta: #15191c; --tenue: #454e54; --raya: #87939a; --barra: #456673; --celda: #f8fafaea; --viva: #0b5a66; --alarma: #b3261c; --sobre: #fff; --luz: #9be8dd; --titulo: "Aldrich", sans-serif; --datos: "Barlow Condensed", sans-serif; }
+.fgt.fg-figure { --fondo: var(--bg); --tinta: var(--ink); --tenue: var(--dim); --raya: var(--line); --barra: var(--bar); --celda: var(--cell); --viva: var(--hot); --alarma: var(--bad); --sobre: #fff; --luz: #9be8dd; --titulo: var(--display); --datos: var(--body); }
 
-.application.fgt.fg-figure { background: var(--fondo); --ink: var(--tinta); --dim: var(--tenue); --accent: var(--viva); --line: var(--raya); --hot: var(--viva); --onhot: var(--sobre); --field: #fff;
-  & > .window-content { background: var(--fondo); }
-  & > .window-header { background: #12304d; color: #eef5fa; & .window-title { font: 400 17px var(--titulo); } }
-}
 .fgt.fg-figure .fg-window .tm {
   flex: 1; min-height: 0; display: grid; position: relative; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--raya) #0000; font: 400 16px/1.38 var(--datos); color: var(--tinta);
   & .tm-defs { position: absolute; }
@@ -167,7 +153,6 @@
 }
 
 /* ═══ Stargrave: chapa arañada con remaches, pantalla encastrada y tablas de a bordo. Los puntos perdidos son impactos ═══ */
-.fgt.fg-figure.fgt-sg > .window-header { background: #0b2029; & .window-title { font-size: 14px; } }
 .fgt.fg-figure .fg-window .tm.tm-sg {
   grid-template: "face id" auto "hp hp" auto "stats stats" auto "flags flags" auto "alert alert" auto "body body" minmax(260px, 1fr) / 164px minmax(0, 1fr);
   padding: 22px 26px 0; --r: url("../assets/ficha/remache.webp"); background: var(--r) 6px 6px / 17px no-repeat, var(--r) calc(100% - 6px) 6px / 17px no-repeat, var(--r) 6px calc(100% - 6px) / 17px no-repeat, var(--r) calc(100% - 6px) calc(100% - 6px) / 17px no-repeat, url("../assets/ficha/chapa.webp") center / cover no-repeat var(--fondo);

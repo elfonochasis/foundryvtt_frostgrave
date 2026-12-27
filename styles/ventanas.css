@@ -1,0 +1,121 @@
+/* Ventanas, diálogos, chat y barras: la estructura de cada manual sobre los temas de frostgrave.css. La ficha de figura va aparte, en ficha.css */
+
+/* ═══ Común ═══ */
+.application.fgt { border-radius: 0; }
+.application.fgt > .window-header { background: #12304d; color: #eef5fa; & .window-title { font: 400 17px var(--display); } }
+.application.fgt-sg > .window-header { background: #0b2029; & .window-title { font-size: 14px; } }
+.fg-head { border-bottom: 0; }
+/* Tablas y listas impresas: cabecera entintada y casillas */
+.fgt .fg-table { border: 1px solid var(--line) !important; background: var(--cell) !important; }
+.fgt .fg-table :is(td, th) { border: 1px solid var(--line); padding: 5px 8px; }
+.fgt .fg-table th { background: var(--bar); color: var(--onbar); font: 400 15px/1.2 var(--display); }
+.fgt-sg .fg-table th { font-size: 12.5px; }
+.fgt .fg-table .sum td { border: 1px solid var(--line); background: var(--panel); }
+.fgt:not(.fg-figure) :is(.fg-items, .fg-casts, .fg-powers) > li, .fgt .fg-troop, .fgt .fg-band { padding: 7px 10px; background: var(--cell); border: 1px solid var(--line); margin-bottom: -1px; }
+.fgt :is(.fg-items, .fg-casts, .fg-powers) { padding-bottom: 1px; margin-bottom: 8px; }
+.fgt .fg-window :is(.fg-pick, .fg-spells button, .fg-node, .fg-kit button) { background: var(--cell); }
+.fgt .fg-window :is(.fg-pick, .fg-spells button, .fg-kit button).on { background: var(--accent); }
+.fgt :is(.fg-note, .fg-event, .fg-stats) { background: var(--cell); border: 1px solid var(--line); }
+
+/* ═══ Frostgrave 1: hoja impresa. Cenefa en la cabecera, títulos de sección en barra ═══ */
+.fgt-fg1:is(.application, .fg-dialog):not(.fg-figure) > .window-content { background: url("../assets/ficha/hielo-blanco.webp") center / cover no-repeat var(--bg); }
+.fgt-fg1 :is(.fg-head, .fg-camp) { position: relative; isolation: isolate; background: none; padding: 46px 104px 12px 22px; }
+.fgt-fg1 :is(.fg-head, .fg-camp)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url("../assets/ficha/laceria.webp") top right / max(700px, 100%) auto no-repeat; mask: linear-gradient(#000 55%, #0000); }
+.fgt-fg1 .fg-window input.fg-name, .fgt-fg1 .fg-camp h2 { font-size: 38px; }
+.fgt-fg1 .fg-window .fg-id :is(p, .fg-motto) { color: var(--bad); font: 400 18px/1.25 var(--display); }
+.fgt-fg1 .fg-purse { border: 1px solid var(--line); background: var(--cell); }
+.fgt-fg1 .fg-tabs { gap: 0; padding: 0 22px; background: none; border: 0; }
+.fgt-fg1 .fg-window .fg-tabs button { min-height: 34px; margin-right: -1px; background: var(--cell); border: 1px solid var(--line); font: 400 17px/1 var(--display); }
+.fgt-fg1 .fg-window .fg-tabs button.on { background: var(--bar); border-color: var(--line); }
+.fgt-fg1:not(.fg-figure) .fg-window .fg-scroll { padding-inline: 22px; }
+.fgt-fg1:not(.fg-figure) .fg-window h3 { display: flex; align-items: baseline; gap: 10px; padding: 3px 10px; background: var(--bar); border: 1px solid var(--line); font: 400 18px/1.25 var(--display); }
+.fgt-fg1 .fg-window h2 { font-size: 27px; }
+.fgt-fg1 .fg-split > aside { background: #ffffff8c; }
+.fgt-fg1 .fg-steps > li::before { border: 1px solid var(--ink); border-radius: 0; background: #fff; }
+.fgt-fg1 .fg-foot { background: var(--panel); }
+
+/* ═══ Frostgrave 2: marco de hielo y, encima, la página de piedra ═══ */
+.fgt-fg2:is(.application, .fg-dialog):not(.fg-figure) > .window-content { background: url("../assets/ficha/hielo-azul.webp") center / cover no-repeat #1c446d; }
+.fgt-fg2 :is(.fg-head, .fg-camp) { background: url("../assets/ficha/castillo.webp") right 26px top -44px / 340px auto no-repeat; padding: 16px 20px 12px; }
+.fgt-fg2 .fg-window input.fg-name, .fgt-fg2 .fg-camp h2 { font-size: 38px; color: #fff; -webkit-text-stroke: 7px #123a63; paint-order: stroke fill; }
+.fgt-fg2 .fg-window .fg-id :is(p, .fg-motto), .fgt-fg2 .fg-camp p { color: #ffe3a1; font: italic 400 18px/1.3 "IM Fell English", "Alegreya", serif; }
+.fgt-fg2 .fg-window .fg-head .fg-portrait { border-radius: 50%; box-shadow: 0 0 0 4px #ffc13b, 0 0 14px #ffb22c; }
+.fgt-fg2 .fg-purse { background: linear-gradient(90deg, #0d2f51, #3f78a8); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.fgt-fg2 .fg-purse em { color: #ffc4b4; }
+.fgt-fg2 .fg-tabs { gap: 3px; padding: 0 16px; background: none; border: 0; position: relative; z-index: 1; }
+.fgt-fg2 .fg-tabs:first-child { padding-top: 12px; }
+.fgt-fg2 .fg-window .fg-tabs button { min-height: 36px; background: #0d2f51c4; color: #fff; border: 1px solid #10151b; font: 400 17px/1 var(--display); }
+.fgt-fg2 .fg-window .fg-tabs button:hover { background: #2f6ea5; color: #fff; }
+.fgt-fg2 .fg-window .fg-tabs button.on { background: #eeeeed; color: var(--ink); border-bottom-color: #eeeeed; margin-bottom: -1px; }
+.fgt-fg2:not(.fg-figure) .fg-window > .fg-scroll, .fgt-fg2 .fg-split { margin: 0 14px 14px; border: 1px solid #10151b; box-shadow: 0 5px 14px #04182b99; background: url("../assets/ficha/esquinero.webp") top right / 112px auto no-repeat, linear-gradient(#f1f1f0a8, #f1f1f0a8), url("../assets/ficha/ruinas.webp") right bottom / 480px auto no-repeat, url("../assets/ficha/piedra.webp") center / 100% 100% no-repeat; }
+.fgt-fg2:not(.fg-figure) .fg-window > .fg-scroll:first-child { margin-top: 14px; }
+.fgt-fg2:not(.fg-figure) .fg-window > .fg-scroll { padding: 22px 26px 28px; }
+.fgt-fg2:not(.fg-figure) .fg-window h3, .fgt-fg2 .fg-window h2 { font: italic 400 25px/1.2 "IM Fell English", "Alegreya", serif; }
+.fgt-fg2 .fg-split { background: url("../assets/ficha/piedra.webp") center / 100% 100% no-repeat; }
+.fgt-fg2 .fg-split > aside { margin: 12px 12px 12px 0; height: auto !important; background: linear-gradient(105deg, #f2e2ba, #e7d09a); border: 1px solid #7b6a45; outline: 1px solid #7b6a45; outline-offset: -5px; box-shadow: 3px 4px 6px #0005; --dim: #5d5136; --line: #9c8a5f; }
+.fgt-fg2:not(.fg-figure) :is(.fg-items, .fg-casts, .fg-powers) > li, .fgt-fg2 :is(.fg-troop, .fg-band) { border: 1px dotted #5d6066; }
+.fgt-fg2 .fg-steps > li::before { border: 0; border-radius: 0; background: var(--hot); color: #fff; clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 28% 100%, 0 72%); }
+.fgt-fg2 .fg-foot { margin-top: -14px; background: none; border: 0; color: #fff; padding: 12px 16px; }
+.fgt-fg2 .fg-foot .fg-gold { color: #ffd36a; } .fgt-fg2 .fg-foot .fg-gold.bad { color: #ffc4b4; } .fgt-fg2 .fg-foot small { color: #dcebf6; }
+
+/* ═══ Stargrave: chapa con la cabecera en pantalla y los títulos entre remaches ═══ */
+.fgt-sg { --rem: url("../assets/ficha/remache.webp"); }
+.fgt-sg:is(.application, .fg-dialog):not(.fg-figure) > .window-content { background: var(--rem) 6px 6px / 16px no-repeat, var(--rem) calc(100% - 6px) 6px / 16px no-repeat, var(--rem) 6px calc(100% - 6px) / 16px no-repeat, var(--rem) calc(100% - 6px) calc(100% - 6px) / 16px no-repeat, url("../assets/ficha/chapa.webp") center / cover no-repeat var(--bg); }
+.fgt-sg :is(.fg-head, .fg-camp) { margin: 22px 26px 12px; padding: 18px 22px; border: 5px solid #3f606d; border-radius: 9px; box-shadow: 0 0 0 3px #a3abaf, inset 0 0 26px #001015; outline: 1px solid #9be8dd99; outline-offset: -11px; background: linear-gradient(90deg, #02222cf5 25%, #02222cc0 60%, #02222c40), url("../assets/ficha/carina.webp") 70% 40% / cover no-repeat; }
+.fgt-sg .fg-window input.fg-name, .fgt-sg .fg-camp h2 { font-size: 25px; line-height: 1.4; text-transform: uppercase; color: #fff; }
+.fgt-sg .fg-window .fg-id :is(p, .fg-motto), .fgt-sg .fg-camp p { color: #9be8dd; font-size: 17px; }
+.fgt-sg .fg-purse { background: #021a20cc; border: 1px solid #9be8dd99; } .fgt-sg .fg-purse em { color: #ff9d8c; }
+.fgt-sg .fg-tabs { gap: 4px; padding: 0 26px; background: none; border: 0; }
+.fgt-sg .fg-tabs:first-child { padding-top: 24px; }
+.fgt-sg .fg-window .fg-tabs button { min-height: 34px; background: var(--bar); color: #fff; font: 400 13px/1 var(--display); text-transform: uppercase; border-bottom: 0; }
+.fgt-sg .fg-window .fg-tabs button:hover { background: var(--hot); color: #fff; }
+.fgt-sg .fg-window .fg-tabs button.on { background: #04262f; color: #9be8dd; box-shadow: inset 0 -3px #9be8dd; }
+.fgt-sg:not(.fg-figure) .fg-window .fg-scroll { padding-inline: 26px; }
+.fgt-sg:not(.fg-figure) .fg-window h3 { display: flex; align-items: center; gap: 9px; font: 400 16px/1.3 var(--display); text-transform: uppercase; }
+.fgt-sg:not(.fg-figure) .fg-window h3::before { content: ""; width: 13px; height: 13px; flex: none; background: var(--rem) center / 13px no-repeat; }
+.fgt-sg .fg-window h2 { font-size: 20px; text-transform: uppercase; }
+.fgt-sg .fg-split > aside { background: #ffffff73; }
+.fgt-sg .fg-steps > li::before { border: 0; border-radius: 0; background: var(--bar); color: #fff; }
+.fgt-sg :is(.fg-items, .fg-casts, .fg-powers):has(> li) { border-top: 4px solid var(--bar); }
+.fgt-sg .fg-foot { margin: 0; padding: 10px 28px 14px; background: none; border: 0; }
+
+/* ═══ Diálogos ═══ */
+.fgt.fg-dialog .window-content { padding: 18px 20px; }
+.fgt-fg2.fg-dialog:not(.fg-figure) > .window-content { background: url("../assets/ficha/esquinero.webp") top right / 90px auto no-repeat, url("../assets/ficha/piedra.webp") center / 100% 100% no-repeat; border: 7px solid #1c446d; }
+.fgt-sg.fg-dialog > .window-content { padding: 26px; }
+.fgt label.fg-opt { background: var(--cell); border: 1px solid var(--line); margin-bottom: -1px; }
+.fgt label.fg-opt:has(input:checked) { position: relative; box-shadow: inset 4px 0 var(--hot); }
+
+/* ═══ Chat ═══ */
+.fgt-fg1.fg-card > header { background: var(--bar); border-bottom: 1px solid var(--line); }
+.fgt-fg1.fg-card { background: #f9fafe; }
+.fgt.fg-card > header img[src*="/icons/"] { filter: var(--icb); }
+.fgt-fg2.fg-card { border: 1px solid #10151b; background: url("../assets/ficha/piedra.webp") center / 100% 100% no-repeat; }
+.fgt-fg2.fg-card > header { margin: 6px 6px 0; background: linear-gradient(90deg, #0d2f51, #3f78a8); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.fgt-sg.fg-card { padding: 4px; border: 4px solid #3f606d; border-radius: 6px; background: linear-gradient(#033341, #021a20); }
+.fgt-sg.fg-card > header { background: none; border-bottom: 1px solid #9be8dd99; & h3 { text-transform: uppercase; color: #9be8dd; } }
+.fgt.fg-card.death > header { background: #8d2114; border: 0; & :is(h3, small) { color: #fff; } & img[src*="/icons/"] { filter: brightness(0) invert(1); } }
+.fgt-fg2.fg-card.loot > header h3 { color: #ffe3a1; }
+
+/* ═══ Barras sobre el mapa ═══ */
+.fgt-fg1:is(#fg-turn, #fg-bar, #fg-squad) { border: 1px solid var(--ink); outline: 3px solid #f7f9fd; box-shadow: 0 0 0 4px var(--line), var(--shadow); }
+.fgt-fg2:is(#fg-turn, #fg-bar, #fg-squad) { background: url("../assets/ficha/hielo-azul.webp") center / cover no-repeat #123a63; border: 1px solid #0a2440; box-shadow: inset 0 0 0 2px #86b0d2, var(--shadow); }
+.fgt-fg2:is(#fg-turn, #fg-bar) { padding-inline: 18px; }
+.fgt-sg:is(#fg-turn, #fg-bar, #fg-squad) { border: 4px solid #3f606d; border-radius: 7px; background: linear-gradient(#033341, #021a20); }
+.fgt:is(#fg-turn, #fg-bar, #fg-squad) :is(.ft-band, .fb-top strong, header b) { font: 400 18px/1.2 var(--display); }
+.fgt-sg:is(#fg-turn, #fg-bar, #fg-squad) :is(.ft-band, .fb-top strong, header b) { font-size: 14px; }
+.fgt-fg2#fg-squad { background: linear-gradient(#0d2f51a8, #0d2f51a8), url("../assets/ficha/hielo-azul.webp") center / cover no-repeat #123a63; }
+
+/* ═══ Remates ═══ */
+.fgt .fg-window .fg-camp input[type="text"] { height: auto; padding: 0; background: none; border: 0; border-bottom: 1px solid currentColor; color: var(--onbanner); }
+.fgt .fg-window :is(.fg-head, .fg-camp) :is(.fg-portrait, h2) img[src*="/icons/"] { filter: var(--icb); }
+.fgt-fg2 .fg-window .fg-camp :is(h2, input) { font: 400 38px/1.15 var(--display); color: #fff; }
+.fgt-fg1 .fg-tabs:first-child { padding-top: 14px; }
+.fgt .fg-window .fg-roster td > select { min-width: 164px; }
+#fg-turn .ft-head { row-gap: 3px; }
+.fgt.fg-itemsheet .fg-window input.fg-name { font-size: 27px; }
+.fgt-sg.fg-itemsheet .fg-window input.fg-name { font-size: 19px; }
+.fgt-fg1:is(.fg-itemsheet, .fg-loot) .fg-head { padding-right: 62px; }
+.fg-games b { white-space: nowrap; } .fg-games :is(.gm-fg1, .gm-fg2) { font-size: 21px; } .fg-games .gm-sg { font-size: 16px; }
+.fgt-sg .fg-window .fg-tabs button.alert::after { background: #9be8dd; }
+.fg-opts { padding-bottom: 1px; }

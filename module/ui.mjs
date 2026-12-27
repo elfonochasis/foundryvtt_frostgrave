@@ -86,9 +86,9 @@ export function hookChat() {
 export function hookDice() {
   Hooks.once("diceSoNiceReady", (dsn) => {
     const add = (k, d) => dsn.addColorset({ name: `fg-${k}`, category: "Frostgrave y Stargrave", ...d }, "default");
-    add("fg2", { description: "Hielo de Felstad", foreground: "#0b1d2b", background: ["#bfe9ff", "#8fd0f2", "#dff5ff"], outline: "#ffffff", edge: "#5fb4e0", texture: "ice", material: "glass", font: "Pirata One" });
-    add("fg1", { description: "Hueso y sangre", foreground: "#5a1410", background: ["#e8dcbf", "#d9c89f"], outline: "none", edge: "#8a6b3a", texture: "marble", material: "wood", font: "Grenze Gotisch" });
-    add("sg", { description: "Casco de nave", foreground: "#ffb52e", background: ["#1c2b30", "#24383f"], outline: "#000000", edge: "#2ec4b6", texture: "metal", material: "metal", font: "Saira Stencil One" });
+    add("fg2", { description: "Hielo de Felstad", foreground: "#ffffff", background: ["#2f6ea5", "#1c5187", "#4a8cc2"], outline: "#0b2947", edge: "#ffc13b", texture: "ice", material: "glass", font: "Alegreya" });
+    add("fg1", { description: "Tinta sobre hielo", foreground: "#17161b", background: ["#f7f9fd", "#e8edf7"], outline: "none", edge: "#9399ad", texture: "marble", material: "plastic", font: "Alegreya" });
+    add("sg", { description: "Chapa de nave", foreground: "#15191c", background: ["#cfd1d4", "#b9bec2"], outline: "none", edge: "#456673", texture: "metal", material: "metal", font: "Aldrich" });
   });
 }
 /** Conserva desplazamiento y foco cuando una ventana se repinta. */

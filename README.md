@@ -100,7 +100,7 @@ npm test
 npm run build:packs
 ```
 
-Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/build_maps.py`, suelos y texturas; `node tools/build_banners.mjs`, las cabeceras.
+Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/build_maps.py`, suelos y texturas; `python3 tools/build_sheet_art.py <carpeta>`, el arte de fichas y ventanas a partir de los originales de `assets/ficha/CREDITOS.md`.
 
 ## Créditos
 

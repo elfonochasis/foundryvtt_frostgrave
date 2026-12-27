@@ -192,7 +192,7 @@ export function hookDrops() {
 
 /* ═════════ Contador y objeto ═════════ */
 export class LootSheet extends FGSheet {
-  static DEFAULT_OPTIONS = { classes: ["fg-loot"], position: { width: 380, height: 400 } };
+  static DEFAULT_OPTIONS = { classes: ["fg-loot"], position: { width: 400, height: 470 } };
   html() { const s = this.document.system; return `<header class="fg-head"><button type="button" class="fg-portrait" data-action="portrait"><img src="${esc(this.document.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(this.document.name)}" class="fg-name"></div></header><div class="fg-scroll" data-scroll="l"><div class="fg-fields"><label>Tipo <select name="system.kind">${opt([["tesoro", "Tesoro"], ["central", "Tesoro central"], ["fisico", "Botín físico"], ["datos", "Botín de datos"]], s.kind)}</select></label><label class="chk"><input type="checkbox" name="system.locked" ${s.locked ? "checked" : ""}> Cerrado</label><label>Voluntad para abrirlo <input type="number" name="system.lockTN" value="${s.lockTN}"></label><label class="chk"><input type="checkbox" name="system.stuck" ${s.stuck ? "checked" : ""}> No se puede mover con magia</label></div></div>`; }
 }
 export class GearSheet extends Paint(ItemSheetV2) {

@@ -1,31 +1,27 @@
 /* Frostgrave y Stargrave: tres ambientaciones, tres aspectos. */
-@font-face { font-family: "Pirata One"; src: url("../fonts/pirata-one-400.woff2") format("woff2"); }
-@font-face { font-family: "Grenze Gotisch"; font-weight: 700; src: url("../fonts/grenze-gotisch-700.woff2") format("woff2"); }
-@font-face { font-family: "Saira Stencil One"; src: url("../fonts/saira-stencil-one-400.woff2") format("woff2"); }
+@font-face { font-family: "IM Fell English SC"; src: url("../fonts/im-fell-english-sc-400.woff2") format("woff2"); unicode-range: U+20-2F, U+3A-FFFF; }
+@font-face { font-family: "IM Fell English"; font-style: italic; src: url("../fonts/im-fell-english-400i.woff2") format("woff2"); unicode-range: U+20-2F, U+3A-FFFF; }
+@font-face { font-family: "Archivo Narrow"; font-weight: 400; src: url("../fonts/archivo-narrow-400.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Narrow"; font-weight: 700; src: url("../fonts/archivo-narrow-700.woff2") format("woff2"); }
+@font-face { font-family: "Aldrich"; src: url("../fonts/aldrich-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 400; src: url("../fonts/barlow-condensed-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("../fonts/barlow-condensed-700.woff2") format("woff2"); }
 @font-face { font-family: "Alegreya"; font-weight: 400; src: url("../fonts/alegreya-400.woff2") format("woff2"); }
 @font-face { font-family: "Alegreya"; font-weight: 700; src: url("../fonts/alegreya-700.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 400; src: url("../fonts/alegreya-sans-400.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya Sans"; font-weight: 700; src: url("../fonts/alegreya-sans-700.woff2") format("woff2"); }
-@font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("../fonts/chakra-petch-400.woff2") format("woff2"); }
-@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("../fonts/chakra-petch-700.woff2") format("woff2"); }
 
-/* ═══ Temas ═══ */
-.fgt { --r: 4px; --ic: none; --shadow: 0 8px 24px #0008; }
-/* Segunda edición: noche helada, azul acero y oro arcano */
-.fgt-fg2 {
-  --bg: #101d29; --panel: #182a3a; --panel2: #223a4d; --field: #0b151e; --ink: #eef6fa; --dim: #abc3d1; --line: #38566a; --accent: #86d8f7; --onaccent: #07202c; --hot: #f4c350; --onhot: #211803; --good: #86e09a; --bad: #ff8a78; --hp3: #2f8f57; --hp2: #a87708; --hp1: #b8382a;
-  --display: "Pirata One", serif; --body: "Alegreya Sans", sans-serif; --ds: 1.12; --banner: url("../assets/cabecera-fg2.svg"); --onbanner: #f3fafd; --bannerbg: #0c2234;
-}
-/* Primera edición: papel viejo, tinta y sangre seca */
-.fgt-fg1 {
-  --bg: #ebdfc3; --panel: #dfd0ad; --panel2: #d0bd92; --field: #f7efdc; --ink: #28170b; --dim: #5d4527; --line: #a58a5c; --accent: #7d1a11; --onaccent: #fff3da; --hot: #8f2015; --onhot: #fff3da; --good: #2a5f27; --bad: #9a1c11; --hp3: #7fae6b; --hp2: #dda63c; --hp1: #d9705f;
-  --display: "Grenze Gotisch", serif; --body: "Alegreya", serif; --ds: 1.12; --banner: url("../assets/cabecera-fg1.svg"); --onbanner: #fff1d4; --bannerbg: #240e06; --ic: brightness(0) sepia(1) hue-rotate(-20deg) opacity(.85);
-}
-/* Stargrave: plancha naval, ámbar de aviso y verde de pantalla */
-.fgt-sg {
-  --bg: #151c1e; --panel: #202b2e; --panel2: #2c3a3e; --field: #0d1315; --ink: #eff5f3; --dim: #aabdba; --line: #475b5f; --accent: #46d8c8; --onaccent: #06221f; --hot: #ffb52e; --onhot: #1d1402; --good: #7fe3a1; --bad: #ff8d74; --hp3: #1d8a6b; --hp2: #a86f0c; --hp1: #b63a2b; --r: 0px;
-  --display: "Saira Stencil One", sans-serif; --body: "Chakra Petch", sans-serif; --ds: .84; --banner: url("../assets/cabecera-sg.svg"); --onbanner: #f2f8f6; --bannerbg: #0a1518;
-}
+/* ═══ Temas: los tres manuales. Ver DESIGN.md ═══
+   accent: elegido y foco · hot: acción y cifras destacadas · bar: cabeceras de tabla · cell: casillas · ic, ich, icb: iconos sobre el fondo, sobre accent o hot y sobre la cabecera */
+/* Las cifras antiguas de IM Fell confunden 0 y 1 con letras: su unicode-range las excluye y salen de Alegreya */
+.fgt { --r: 0px; --ic: brightness(0) opacity(.85); --ich: brightness(0) invert(1); --shadow: 0 8px 24px #0008; --display: "IM Fell English SC", "Alegreya", serif; --body: "Archivo Narrow", sans-serif; --ds: 1; --onaccent: #fff; --onhot: #fff; --onbar: var(--ink); --good: #1f6a35; --bad: #a8301f; --hp3: #2f8f57; --hp2: #b07a0c; --hp1: #b8382a; }
+/* Primera edición: la hoja impresa sobre hielo blanco */
+.fgt-fg1 { --bg: #f7f9fd; --panel: #e8edf7; --panel2: #dce3f1; --field: #fff; --ink: #17161b; --dim: #4f5468; --line: #9399ad; --accent: #12304d; --hot: #174f80; --bar: #c6cfe5; --cell: #fffffff0; --bannerbg: #f7f9fd; --onbanner: #17161b; --icb: brightness(0) opacity(.85); }
+/* Segunda edición: portada de hielo azul y página de piedra */
+.fgt-fg2 { --bg: #f1f1f0; --panel: #e1e6ed; --panel2: #d3dce8; --field: #fff; --ink: #1a1a1c; --dim: #55585e; --line: #8d9095; --accent: #0d2f51; --hot: #14497a; --bar: #bcc9e0; --cell: #ffffffb0; --bannerbg: #1c446d; --onbanner: #fff; --icb: none; }
+/* Stargrave: chapa, tablas petróleo y pantallas */
+.fgt-sg { --bg: #d3d6d9; --panel: #e6eaec; --panel2: #d6dee2; --field: #fff; --ink: #15191c; --dim: #454e54; --line: #87939a; --accent: #2c4b57; --hot: #0b5a66; --bar: #456673; --onbar: #fff; --cell: #f8fafaea; --bannerbg: #04262f; --onbanner: #e6f7f4; --icb: none; --display: "Aldrich", sans-serif; --body: "Barlow Condensed", sans-serif; --ds: .82; }
+/* Sobre el mapa, y en las transmisiones de Stargrave, la versión oscura */
+.fgt-fg2:is(#fg-turn, #fg-bar, #fg-squad) { --bg: #123a63; --panel: #0d2f51; --panel2: #1f527f; --field: #0b2947; --ink: #f3f9fd; --dim: #b9d3e6; --line: #6f9fc6; --accent: #ffe3a1; --onaccent: #1d1206; --hot: #ffc13b; --onhot: #1d1206; --bad: #ffb0a0; --good: #a8ecb8; --ic: none; --ich: brightness(0); }
+.fgt-sg:is(#fg-turn, #fg-bar, #fg-squad, .fg-card) { --bg: #04262f; --panel: #0a3843; --panel2: #0f4653; --field: #021a20; --ink: #e6f7f4; --dim: #9bc9c4; --line: #3f7480; --accent: #9be8dd; --onaccent: #021a20; --hot: #9be8dd; --onhot: #021a20; --bad: #ff9d8c; --good: #8df0b0; --ic: none; --ich: brightness(0); }
 
 /* ═══ Base ═══ */
 .fgt { color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.4; }
@@ -33,7 +29,6 @@
 .fgt ::selection { background: var(--hot); color: var(--onhot); }
 .fgt :is(h1, h2, h3, h4) { border: 0; margin: 0; color: var(--ink); text-shadow: none; text-wrap: balance; }
 .fgt h2 { font-family: var(--display); font-weight: 400; font-size: calc(24px * var(--ds)); line-height: 1.1; margin: 0 0 8px; }
-.fgt-fg1 h2 { font-weight: 700; }
 .fgt h3 { font-family: var(--body); font-weight: 700; font-size: 16px; line-height: 1.25; margin: 18px 0 6px; }
 .fgt section > h3:first-child, .fgt .fgd h3:first-child { margin-top: 0; }
 .fgt h3 small { font-weight: 400; margin-left: 4px; }
@@ -58,8 +53,7 @@
 .fgt :is(.fg-window, .fgd) button.go, .fgt.fg-dialog .form-footer button.default, :is(#fg-turn, #fg-bar, #fg-squad) button.go { background: var(--hot); color: var(--onhot); border-color: var(--hot); }
 @media (hover: hover) { .fgt :is(.fg-window, .fgd) button.go:hover:not(:disabled), .fgt.fg-dialog .form-footer button.default:hover, :is(#fg-turn, #fg-bar, #fg-squad) button.go:hover:not(:disabled) { background: color-mix(in srgb, var(--hot) 86%, var(--ink)); border-color: var(--ink); } }
 .fgt .fg-window button.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
-.fgt .fg-window button:is(.go, .on) img[src*="/icons/"], :is(#fg-turn, #fg-bar, #fg-squad) button.go img { filter: brightness(0); }
-.fgt-fg1 .fg-window button:is(.go, .on) img[src*="/icons/"], .fgt-fg1:is(#fg-turn, #fg-bar, #fg-squad) button.go img { filter: none; }
+.fgt :is(.fg-window, .fgd) button:is(.go, .on) img[src*="/icons/"], .fgt.fg-dialog .form-footer button.default img[src*="/icons/"] { filter: var(--ich); }
 .fgt .fg-window button.on small { color: inherit; }
 .fgt button:disabled { opacity: .5; cursor: not-allowed; }
 .fgt .fg-window button.fg-link { display: inline; min-height: 0; padding: 0; background: none; border: 0; border-radius: 2px; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: left; }
@@ -78,7 +72,7 @@
 .fg-empty { max-width: 60ch; }
 
 /* Cabecera ilustrada */
-.fg-head { display: flex; align-items: center; gap: 14px; flex: none; padding: 14px 18px; background: var(--bannerbg) var(--banner) right bottom / cover no-repeat; color: var(--onbanner); border-bottom: 4px solid var(--band); }
+.fg-head { display: flex; align-items: center; gap: 14px; flex: none; padding: 14px 18px; background: var(--bannerbg); color: var(--onbanner); border-bottom: 4px solid var(--band); }
 .fgt .fg-window .fg-portrait { flex: none; width: 84px; height: 84px; min-height: 0; padding: 0; background: none; border: 0; }
 .fgt .fg-window .fg-portrait img { width: 84px; height: 84px; object-fit: contain; }
 .fgt .fg-window .fg-portrait:hover { background: none; }
@@ -88,7 +82,6 @@
 .fgt .fg-window .fg-id input::placeholder { color: var(--onbanner); opacity: .75; }
 .fgt .fg-window .fg-id input:is(:hover, :focus) { border-bottom-color: currentColor; }
 .fgt .fg-window input.fg-name { font: 400 calc(30px * var(--ds)) / 1.15 var(--display); }
-.fgt-fg1 .fg-window input.fg-name { font-weight: 700; }
 [data-l="3"] { --c: #6fdc86; } [data-l="2"] { --c: #ffc93c; } [data-l="1"] { --c: #ff6a55; }
 
 @container ventana (max-width: 700px) { .fg-head > .fg-portrait { display: none; } }
@@ -139,11 +132,11 @@ li.empty { color: var(--dim); }
 .fgt summary { cursor: pointer; font-weight: 700; padding: 6px 0; border-radius: 2px; }
 .fg-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .fg-games label { position: relative; display: flex; align-items: flex-end; height: 74px; padding: 8px 12px; cursor: pointer; border: 3px solid transparent; border-radius: var(--r); background: var(--gb) var(--gi) 78% bottom / cover no-repeat; color: #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
-.fg-games label.on { border-color: var(--hot); }
+.fg-games label { outline: 1px solid var(--line); outline-offset: -3px; } .fg-games label.on { border-color: var(--hot); outline: 0; } .fg-games label.on::after { content: "✓"; margin-left: auto; }
 .fg-games label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fg-games input { position: absolute; opacity: 0; }
 .fg-games b { font-weight: 400; }
-.gm-fg2 { --gb: #0c2234; --gi: url("../assets/cabecera-fg2.svg"); font: 25px/1 "Pirata One"; } .gm-fg1 { --gb: #240e06; --gi: url("../assets/cabecera-fg1.svg"); font: 700 25px/1 "Grenze Gotisch"; } .gm-fg1 b { font-weight: 700; } .gm-sg { --gb: #0a1518; --gi: url("../assets/cabecera-sg.svg"); font: 19px/1 "Saira Stencil One"; }
+.gm-fg2 { --gb: #1c446d; --gi: url("../assets/ficha/hielo-azul.webp"); font: 24px/1 "IM Fell English SC", "Alegreya", serif; } .gm-fg1 { font: 24px/1 "IM Fell English SC", "Alegreya", serif; } .fg-games .gm-fg1 { color: #17161b; text-shadow: none; background: url("../assets/ficha/laceria.webp") top right / 430px auto no-repeat #f7f9fd; } .gm-sg { --gb: #04262f; --gi: url("../assets/ficha/carina.webp"); font: 18px/1 "Aldrich", sans-serif; }
 .fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
 .fgt .fg-window .fg-pick { display: grid; grid-template-columns: 30px 1fr; justify-items: start; align-content: start; text-align: left; gap: 2px 8px; padding: 9px 10px; background: var(--panel); }
 .fgt .fg-window .fg-pick img { width: 30px; height: 30px; }
@@ -175,9 +168,9 @@ li.empty { color: var(--dim); }
 .fg-purse :is(button, span) { display: flex; align-items: center; gap: 6px; }
 .fg-purse b { font-size: 24px; line-height: 1; }
 .fg-purse small { color: var(--onbanner); }
-.fgt .fg-window .fg-purse img { width: 22px; height: 22px; filter: none; }
+.fgt .fg-window .fg-purse img[src] { width: 22px; height: 22px; filter: var(--icb); }
 .fgt .fg-window .fg-purse button { background: none; border: 0; padding: 0; color: var(--onbanner); }
-.fg-purse em { color: #ffb3a6; font-weight: 700; font-style: normal; }
+.fg-purse em { color: var(--bad); font-weight: 700; font-style: normal; }
 .fg-steps { counter-reset: s; }
 .fg-steps > li { counter-increment: s; position: relative; padding: 0 0 22px 46px; }
 .fg-steps > li::before { content: counter(s); position: absolute; left: 0; top: -3px; width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--hot); border-radius: 50%; font-weight: 700; }
@@ -217,16 +210,16 @@ li.empty { color: var(--dim); }
 .fg-event legend { padding: 0 6px; font-weight: 700; }
 
 /* Campaña */
-.fg-camp { display: flex; align-items: center; gap: 14px; flex: none; padding: 18px; background: var(--bannerbg) var(--banner) right bottom / cover no-repeat; color: var(--onbanner); }
+.fg-camp { display: flex; align-items: center; gap: 14px; flex: none; padding: 18px; background: var(--bannerbg); color: var(--onbanner); }
 .fg-camp > div:first-child { flex: 1; min-width: 0; }
 .fg-camp :is(h2, p) { color: var(--onbanner); margin: 0; }
 .fg-camp h2 { font-size: calc(30px * var(--ds)); }
 .fgt .fg-window .fg-camp > select { width: 190px; }
 .fgt .fg-window .fg-camp button { background: var(--bannerbg); color: var(--onbanner); border-color: color-mix(in srgb, var(--onbanner) 45%, transparent); }
 .fgt .fg-window .fg-camp .fg-tools button:not(:has(span)) { background: var(--bannerbg); }
-.fgt .fg-window .fg-camp button img[src] { filter: none; }
+.fgt .fg-window .fg-camp button img[src] { filter: var(--icb); }
 .fgt .fg-window .fg-camp button.on { background: var(--onbanner); color: var(--bannerbg); }
-.fgt .fg-window .fg-camp button.on img[src] { filter: brightness(0); }
+.fgt-fg1 .fg-window .fg-camp button.on img[src] { filter: none; } .fgt:not(.fgt-fg1) .fg-window .fg-camp button.on img[src] { filter: brightness(0); }
 .fg-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); }
 .fg-window .fg-split > .fg-scroll { height: 100%; }
 .fg-split > aside { background: var(--panel); border-left: 1px solid var(--line); }
@@ -247,7 +240,7 @@ li.empty { color: var(--dim); }
 .fgt .fg-window .fg-node:is(.bloqueada, .cerrada) { border-style: dashed; }
 .fgt .fg-window .fg-node.cerrada b { text-decoration: line-through; }
 .fgt .fg-window .fg-node.sel { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
-.fg-node.sel small { color: inherit; } .fgt .fg-window .fg-node.sel img[src] { filter: brightness(0); } .fgt-fg1 .fg-window .fg-node.sel img[src] { filter: none; }
+.fg-node.sel small { color: inherit; } .fgt .fg-window .fg-node.sel img[src] { filter: var(--ich); }
 .fg-state { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .fg-state img { width: 20px; height: 20px; }
 .fg-state.abierta { color: var(--hot); } .fg-state.hecha { color: var(--good); } .fg-state.cerrada { color: var(--bad); }
@@ -278,16 +271,13 @@ li.empty { color: var(--dim); }
 .fg-card > header { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--bannerbg); }
 .fg-card > header img { width: 34px; height: 34px; flex: none; }
 .fg-card > header h3 { margin: 0; font: 400 calc(20px * var(--ds)) / 1.15 var(--display); color: var(--onbanner); }
-.fgt-fg1.fg-card > header h3 { font-weight: 700; }
 .fg-card > header small { display: block; color: var(--onbanner); }
 .fg-card > section { padding: 10px 12px 12px; }
 .fg-card > section:empty { display: none; }
 .fg-card > section > :last-child { margin-bottom: 0; }
 .fg-card > footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
 .fgt.fg-card footer button { flex: 1 1 auto; }
-.fg-card.turn > header { background: linear-gradient(90deg, var(--bannerbg) 35%, #0000), var(--bannerbg) var(--banner) right bottom / cover no-repeat; }
 .fg-card.death > header { background: #6d160d; } .fg-card.death > header :is(h3, small) { color: #fff; }
-.fg-card.loot > header h3 { color: #ffd05e; }
 .fg-roll { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .fg-roll + .fg-roll { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
 .fg-who { flex: 1; min-width: 0; }
@@ -295,9 +285,9 @@ li.empty { color: var(--dim); }
 .fg-total { font-size: 27px; font-weight: 700; line-height: 1; }
 .fg-roll.win .fg-total { color: var(--good); }
 .fg-roll.lose .fg-total { color: var(--dim); }
-.fg-die { display: inline-grid; place-items: center; width: 40px; height: 42px; flex: none; font: 700 19px/1 var(--body); color: #07202c; background: #a9e2f7; clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%); }
-.fgt-fg1 .fg-die { background: #fffaf0; color: #7d1a11; border: 2px solid #7d1a11; clip-path: none; border-radius: 8px; height: 40px; }
-.fgt-sg .fg-die { background: #0d1315; color: var(--hot); clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%); height: 40px; }
+.fg-die { display: inline-grid; place-items: center; width: 40px; height: 42px; flex: none; font: 700 19px/1 var(--body); color: #0b2947; background: #a9d6f0; clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%); }
+.fgt-fg1 .fg-die { background: #fff; color: var(--ink); border: 1.5px solid var(--ink); clip-path: none; width: 38px; height: 38px; }
+.fgt-sg .fg-die { background: #0f5a66; color: #e6f7f4; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); height: 40px; }
 .fgt .fg-die.crit { background: #f4c350; color: #211803; }
 .fgt .fg-die.fumble { background: #9d2318; color: #fff; }
 .fg-tn { margin: 4px 0; }
@@ -310,8 +300,7 @@ li.empty { color: var(--dim); }
 /* ═══ Barras de juego ═══ */
 :is(#fg-turn, #fg-bar, #fg-squad) { position: fixed; z-index: 60; background: var(--bg); border: 1px solid var(--line); border-radius: calc(var(--r) + 2px); box-shadow: var(--shadow); }
 :is(#fg-turn, #fg-bar, #fg-squad) button img[src*="/icons/"] { filter: var(--ic); }
-:is(#fg-turn, #fg-bar, #fg-squad) button.go img[src*="/icons/"] { filter: brightness(0); }
-.fgt-fg1:is(#fg-turn, #fg-bar, #fg-squad) button.go img[src*="/icons/"] { filter: none; }
+:is(#fg-turn, #fg-bar, #fg-squad) button.go img[src*="/icons/"] { filter: var(--ich); }
 #fg-turn { top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 14px; max-width: min(980px, calc(100vw - 760px)); }
 #fg-turn.off { padding: 4px; }
 #fg-turn .ft-head { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 12px; }
@@ -375,11 +364,11 @@ li.empty { color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { .fgt *, :is(#fg-turn, #fg-bar, #fg-squad) * { transition: none !important; } }
 
 /* Ayuda de las plantillas y barra lateral */
-.fg-tip { position: fixed; bottom: 216px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 9px 16px; border-radius: 4px; background: #05080aee; color: #fff; font: 700 15px/1.3 "Alegreya Sans", sans-serif; pointer-events: none; }
+.fg-tip { position: fixed; bottom: 216px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 9px 16px; border-radius: 4px; background: #05080aee; color: #fff; font: 700 15px/1.3 "Archivo Narrow", sans-serif; pointer-events: none; }
 .fgt.fg-side { display: flex; gap: 6px; padding: 6px 0 2px; }
 .fgt.fg-side button { flex: 1; padding: 4px 6px; font-size: 13px; }
 .fgt.fg-side button img { filter: var(--ic); }
 /* La ambientación también tiñe la interfaz de Foundry */
-body.fg-body-fg2 { --color-warm-1: #bfe9ff; --color-warm-2: #7fdcff; --color-warm-3: #3a9cc8; }
-body.fg-body-fg1 { --color-warm-1: #f0deb4; --color-warm-2: #c79a4b; --color-warm-3: #8c1d13; }
-body.fg-body-sg { --color-warm-1: #ffe0a3; --color-warm-2: #ffb52e; --color-warm-3: #35d0bf; }
+body.fg-body-fg2 { --color-warm-1: #cfe6f6; --color-warm-2: #ffc13b; --color-warm-3: #2f6ea5; }
+body.fg-body-fg1 { --color-warm-1: #e8edf7; --color-warm-2: #a9b8da; --color-warm-3: #a8301f; }
+body.fg-body-sg { --color-warm-1: #cfeeea; --color-warm-2: #9be8dd; --color-warm-3: #456673; }
