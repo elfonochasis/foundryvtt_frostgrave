@@ -38,13 +38,13 @@ function prey(t) {
 async function path(t, goal, budget, stopAt = 0) {
   const p = B.posOf(t), opts = B.moveOpts(t.actor), others = B.figures().filter((o) => o.id !== t.id).map(B.posOf), rep = B.pieces().filter((x) => (x.repel ?? []).some((k) => t.actor.has(k)) || (x.key === "agua" && x.deep && !["anfibio", "acuatico", "volador", "etereo", "levita"].some((k) => t.actor.has(k)))).map((x) => ({ poly: x.poly, solid: true }));
   const T = [...B.terrain(), ...rep], blockers = others.filter((o) => o.id !== goal.id);
-  const full = G.findPath(p, goal, { terrain: T, walls: B.walls(), blockers, bounds: B.table(), r: p.r, near: stopAt, opts });
+  const full = G.findPath(p, goal, { terrain: B.passable(T, t.actor), walls: B.walls(), blockers, bounds: B.table(), r: p.r, near: stopAt, opts });
   if (full.length < 2) return null;
   const last = full.at(-1);
   if (stopAt && G.dist(last, goal) > stopAt + 0.02 && G.dist(last, goal) < stopAt + 0.6) full.push(G.toward(goal, last, stopAt));
   return G.cutPath(full, budget, T, opts);
 }
-async function moveBy(t, pts) { if (!pts || pts.length < 2) return false; const a = B.posOf(t); await A.finishMove(t, { points: pts, end: pts.at(-1), contact: false, quiet: true }, { noForce: true, exit: false }); return tk(t.id) ? G.dist(a, B.posOf(t)) > 0.05 : true; }
+async function moveBy(t, pts) { if (!pts || pts.length < 2) return false; const a = B.posOf(t); B.flash({ path: pts, r: a.r }, "#ff5a36", 1100); await pause(300); await A.finishMove(t, { points: pts, end: pts.at(-1), contact: false, quiet: true }, { noForce: true, exit: false }); return tk(t.id) ? G.dist(a, B.posOf(t)) > 0.05 : true; }
 async function charge(t, foe, budget) {
   const q = B.posOf(foe), p = B.posOf(t);
   await moveBy(t, await path(t, q, budget, p.r + q.r + 0.03));
@@ -91,8 +91,8 @@ export async function runOne(t) {
 }
 async function solo(t, leader = null) {
   if (M.on()) { await M.patch({ current: "", group: [] }); if (!(await M.activate(t, { silent: true }))) return void (tk(t.id) && (await M.finish(t))); }
-  canvas.animatePan({ ...(t.object?.center ?? {}), duration: 200 });
-  await pause(250);
+  B.look(t);
+  await pause(350);
   const a = t.actor, g = a.system.game, total = M.on() ? a.system.act.left : 2;
   let moved = 0;
   const alive = () => !!tk(t.id), step = () => R.moveAllowance(a.system.eff.move, moved);

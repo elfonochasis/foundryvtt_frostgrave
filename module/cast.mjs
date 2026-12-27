@@ -371,8 +371,8 @@ async function control(t, tg, u, c) {
 async function summonFor(t, u, c) {
   const K = u.summon, a = t.actor, g = a.system.game;
   for (const o of B.figures().filter((x) => B.flag(x).summonerActor === a.id && x.actor.system.kind === K.who)) { if (K.who === "calavera") return warn("La calavera anterior sigue en la mesa."); await delToken(o); }
-  let p = A.freeSpot(B.posOf(t), 0.5);
-  if (!K.touch) { p = await B.pointTool(t, { range: K.r ?? 24, rad: 0.5, los: true, title: `Coloca: ${CREATURE(g, K.who).name}`, reject: (q) => (K.gap && B.figures().some((o) => G.dist(q, B.posOf(o)) - B.posOf(o).r - 0.5 < K.gap) ? `Debe estar a ${K.gap}″ de cualquiera` : null) }); if (!p) return; }
+  let p = A.freeSpot(B.posOf(t), B.base() / 2);
+  if (!K.touch) { p = await B.pointTool(t, { range: K.r ?? 24, rad: B.base() / 2, los: true, title: `Coloca: ${CREATURE(g, K.who).name}`, reject: (q) => (K.gap && B.figures().some((o) => G.dist(q, B.posOf(o)) - B.posOf(o).r - B.base() / 2 < K.gap) ? `Debe estar a ${K.gap}″ de cualquiera` : null) }); if (!p) return; }
   await M.remote("summon", { g, slug: K.who, n: 1, p, control: K.ctrl ? a.side : "", summoner: a.side, summonerActor: a.id });
 }
 async function summonDemon(t, g, wild, over) {

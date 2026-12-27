@@ -1,6 +1,6 @@
-"""Tapetes de mesa procedurales, uno por ambientación. Uso: python3 tools/build_maps.py  (necesita numpy y opencv)"""
+"""Tapetes de mesa (dos por ambientación) y texturas de la escenografía. Suelos de poco contraste: las fichas mandan. Uso: python3 tools/build_maps.py  (necesita numpy y opencv)"""
 import numpy as np, cv2, os
-N = 2400
+N = 3000
 R = np.random.default_rng(7)
 out = os.path.join(os.path.dirname(__file__), '..', 'assets')
 def fbm(base=4, octs=7, gain=.55, seed=None):
@@ -22,40 +22,45 @@ def cells(n, jit=.42, aspect=1.0):
             pts.append(((i + .5 * (j % 2) + .5 + R.uniform(-jit, jit) * .5) * N / (n * aspect), (j + .5 + R.uniform(-jit, jit) * .5) * N / n))
     pts = np.array(pts, np.float32)
     im = np.full((N, N), 255, np.uint8)
-    sub = cv2.Subdiv2D((-1500, -1500, N + 3000, N + 3000)); [sub.insert((float(x), float(y))) for x, y in pts]
+    sub = cv2.Subdiv2D((-3 * N, -3 * N, 7 * N, 7 * N)); [sub.insert((float(x), float(y))) for x, y in pts]
     F, _ = sub.getVoronoiFacetList([]); tone = np.zeros((N, N), np.float32)
     for f in F:
         p = f.astype(np.int32); cv2.fillConvexPoly(tone, p, float(R.random())); cv2.polylines(im, [p], True, 0, 3)
     return cv2.distanceTransform(im, cv2.DIST_L2, 5), tone
-def save(img, name, vig=.35):
+def save(img, name, vig=.22):
     y, x = np.mgrid[-1:1:N * 1j, -1:1:N * 1j].astype(np.float32); img = img * (1 - vig * np.clip(x * x + y * y - .5, 0, 1.5) / 1.5)[..., None]
-    cv2.imwrite(os.path.join(out, name + '.webp'), np.clip(img, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 80])
+    cv2.imwrite(os.path.join(out, name + '.webp'), np.clip(img, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 78])
 def cracks(n, w): d, _ = cells(n, 1.5); warp = fbm(6, 6); m = cv2.remap(d, (np.mgrid[0:N, 0:N][1] + (warp - .5) * 160).astype(np.float32), (np.mgrid[0:N, 0:N][0] + (fbm(6, 6) - .5) * 160).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); return 1 - step(m, 0, w)
-# Frostgrave 2: plaza helada
-big, fine = fbm(3, 8), fbm(40, 5)
-d, t = cells(34); stone = mix(np.full((N, N, 3), rgb('#33465a'), np.float32), np.full((N, N, 3), rgb('#5d7488'), np.float32), t * .7 + fine * .3)
-stone = mix(np.full((N, N, 3), rgb('#0e1a26'), np.float32), stone, step(d, 2, 9))
-ice = mix(np.full((N, N, 3), rgb('#1d5674'), np.float32), np.full((N, N, 3), rgb('#7cc3dd'), np.float32), fbm(5, 7))
-ice = mix(ice, np.full((N, N, 3), rgb('#e6f8ff'), np.float32), np.clip(cracks(7, 5) * .8 + cracks(16, 3) * .4, 0, 1))
-snow = mix(np.full((N, N, 3), rgb('#8fabc0'), np.float32), np.full((N, N, 3), rgb('#cfe0ea'), np.float32), fbm(8, 7))
-img = mix(stone, ice, step(fbm(3, 5), .66, .69)); h = big * .8 + fine * .2; img = mix(img, snow * light(h, 1.4)[..., None], step(h, .50, .57)); save(img, 'mesa-hielo')
-# Frostgrave 1: callejón embarrado y pergamino viejo
-big, fine = fbm(3, 8), fbm(50, 5); d, t = cells(44, .3)
-stone = mix(np.full((N, N, 3), rgb('#4d4335'), np.float32), np.full((N, N, 3), rgb('#94836a'), np.float32), t * .65 + fine * .35)
-stone = mix(np.full((N, N, 3), rgb('#1d1610'), np.float32), stone, step(d, 2, 8))
-mud = mix(np.full((N, N, 3), rgb('#2f2317'), np.float32), np.full((N, N, 3), rgb('#6a4f33'), np.float32), fbm(9, 7))
-img = mix(stone, mud * light(fbm(10, 6), 1.2)[..., None], step(big, .52, .62) * .92); snow = mix(np.full((N, N, 3), rgb('#9c917e'), np.float32), np.full((N, N, 3), rgb('#c9bfab'), np.float32), fine)
-h = fbm(4, 8); img = mix(img, snow * light(h, 1.6)[..., None], step(h, .60, .68) * .9); save(img, 'mesa-ruinas', .5)
-# Stargrave: puerto espacial en un mundo de polvo
-img = mix(np.full((N, N, 3), rgb('#333f43'), np.float32), np.full((N, N, 3), rgb('#4d5c60'), np.float32), fbm(6, 7)); s = N // 12; tone = cv2.resize(R.random((12, 12), dtype=np.float32), (N, N), interpolation=cv2.INTER_NEAREST); img *= (.88 + tone * .24)[..., None]
-pl = img.astype(np.uint8).copy()
-for i in range(0, N + 1, s):
-    for (a, b) in (((i, 0), (i, N)), ((0, i), (N, i))): cv2.line(pl, a, b, (28, 23, 18), 7); cv2.line(pl, (a[0] + 5, a[1] + 5), (b[0] + 5, b[1] + 5), (120, 112, 100), 1)
-for i in range(12):
-    for j in range(12):
-        for dx, dy in ((18, 18), (s - 18, 18), (18, s - 18), (s - 18, s - 18)): cv2.circle(pl, (i * s + dx, j * s + dy), 5, (40, 34, 28), -1, cv2.LINE_AA)
-mk = np.zeros((N, N, 3), np.uint8); c = (N // 2, N // 2)
-cv2.circle(mk, c, 640, (46, 181, 255), 16, cv2.LINE_AA); cv2.circle(mk, c, 200, (46, 181, 255), 10, cv2.LINE_AA)
-for a in range(0, 360, 45): r = np.deg2rad(a); cv2.line(mk, (int(c[0] + np.cos(r) * 700), int(c[1] + np.sin(r) * 700)), (int(c[0] + np.cos(r) * 860), int(c[1] + np.sin(r) * 860)), (46, 181, 255), 16, cv2.LINE_AA)
-wear = step(fbm(20, 6), .36, .6); m = (mk.max(2) > 0).astype(np.float32) * wear * .8; img = mix(pl.astype(np.float32), mk.astype(np.float32), m)
-img = img * (1 - .45 * step(fbm(5, 7), .6, .8))[..., None]; dust = mix(np.full((N, N, 3), rgb('#6f4a2e'), np.float32), np.full((N, N, 3), rgb('#b07d4e'), np.float32), fbm(9, 7)); h = fbm(3, 8); img = mix(img, dust * light(h, 1.5)[..., None], step(h, .55, .68) * .93); save(img, 'mesa-puerto')
+def flat(h): return np.full((N, N, 3), rgb(h), np.float32)
+def grad(a, b, t): return mix(flat(a), flat(b), t)
+# Tapetes. Tonos medios y apagados para que destaquen fichas claras y aros de color.
+def paving(n, joint, lo, hi, jit): d, t = cells(n, jit); return mix(flat(joint), grad(lo, hi, t * .55 + fbm(60, 4) * .45), step(d, 1.5, 7))
+h = fbm(3, 7); snow = grad('#7e95a6', '#a9bcc8', fbm(6, 6)) * light(h, .5)[..., None]
+save(mix(paving(40, '#2f4152', '#4c6274', '#647b8c', .42), snow, step(h, .50, .60)), 'mesa-hielo')
+ice = mix(grad('#33677f', '#5b93a8', fbm(4, 6)), flat('#a5cfdd'), np.clip(cracks(5, 5) * .55 + cracks(12, 2.5) * .3, 0, 1)); h = fbm(3, 7)
+save(mix(ice, grad('#8199a8', '#a7bac6', fbm(8, 5)) * light(h, .5)[..., None], step(h, .60, .70)), 'mesa-lago')
+h = fbm(3, 7); street = paving(50, '#2b241b', '#5b4f3e', '#7a6b55', .3)
+save(mix(street, grad('#4a3a28', '#65503a', fbm(9, 6)) * light(fbm(8, 5), .5)[..., None], step(h, .54, .66) * .9), 'mesa-ruinas', .3)
+h = fbm(3, 7); save(mix(grad('#5b5a3c', '#77734e', fbm(14, 6)), grad('#57452f', '#6f5a3f', fbm(9, 6)), step(h, .48, .60)) * light(h, .6)[..., None], 'mesa-paramo', .3)
+def deck(n, lo, hi, line):
+    s_ = N // n; im = grad(lo, hi, fbm(6, 6)) * (.94 + cv2.resize(R.random((n, n), dtype=np.float32), (N, N), interpolation=cv2.INTER_NEAREST) * .12)[..., None]; im = np.clip(im, 0, 255).astype(np.uint8).copy(); c = tuple(int(v) for v in rgb(line))
+    for i in range(0, N + 1, s_): cv2.line(im, (i, 0), (i, N), c, 5); cv2.line(im, (0, i), (N, i), c, 5)
+    return im
+im = deck(12, '#4a585c', '#5f6e72', '#333e42'); c = (N // 2, N // 2); cv2.circle(im, c, 800, (70, 150, 190), 14, cv2.LINE_AA)
+h = fbm(3, 7); save(mix(im.astype(np.float32), grad('#7a5a3e', '#967252', fbm(9, 6)) * light(h, .6)[..., None], step(h, .58, .72) * .92), 'mesa-puerto')
+save(deck(18, '#3f4a50', '#4f5c63', '#2a3338').astype(np.float32), 'mesa-nave', .3)
+# Texturas de escenografía
+N = 512
+def tile(a): b = np.roll(np.roll(a, N // 2, 0), N // 2, 1); y, x = np.mgrid[-1:1:N * 1j, -1:1:N * 1j].astype(np.float32); w = np.clip((np.maximum(abs(x), abs(y)) - .55) / .4, 0, 1); return mix(a, b, w)
+def tex(img, name): cv2.imwrite(os.path.join(out, 'terreno', name + '.webp'), np.clip(tile(img), 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 82])
+os.makedirs(os.path.join(out, 'terreno'), exist_ok=True)
+def bricks(lo, hi, joint, bw=128, bh=64):
+    y, x = np.mgrid[0:N, 0:N]; r = y // bh; cx = (x + (r % 2) * bw // 2) % N; t = R.random((N // bh, N // bw), dtype=np.float32)[r, cx // bw]; e = np.minimum(np.minimum(cx % bw, bw - cx % bw), np.minimum(y % bh, bh - y % bh)).astype(np.float32)
+    return mix(flat(joint), grad(lo, hi, t * .7 + fbm(16, 5) * .3), step(e, 2, 7)) * (1 + .18 * step(e, 12, 4))[..., None]
+tex(bricks('#b9c4cb', '#dde4e8', '#4a565e'), 'muro-fg2'); tex(bricks('#b39d77', '#d6c199', '#4b3a24'), 'muro-fg1'); tex(bricks('#8fa0a5', '#aebcc0', '#2f3a3e', 256, 128), 'muro-sg')
+tex(bricks('#5f7688', '#7c93a5', '#2b3a47', 64, 32), 'tejado-fg2'); tex(bricks('#8a4a32', '#a9634a', '#41201a', 64, 32), 'tejado-fg1'); y, x = np.mgrid[0:N, 0:N]; tex(grad('#a8652c', '#c98242', (np.sin(x / N * np.pi * 32) * .5 + .5).astype(np.float32)), 'tejado-sg')
+d, t = cells(9, .9); tex(mix(flat('#4b4a46'), grad('#8d8a82', '#b9b5aa', t) * light(fbm(12, 4), .8)[..., None], step(d, 3, 10)), 'escombro')
+b = fbm(14, 5); tex(grad('#2f4423', '#78924c', step(b, .25, .75)) * light(b, 1.2)[..., None], 'maleza')
+w = fbm(5, 4); tex(mix(grad('#1f5f80', '#2f7d9f', w), flat('#8fd0e6'), step(abs(w - .5), .03, .0) * .6), 'agua')
+w = fbm(5, 5); tex(mix(grad('#7d1c0c', '#c43a12', w), flat('#ffc04a'), step(abs(w - .5), .07, .0)), 'lava')
+tex(bricks('#8c6a43', '#a98357', '#3c2a18', 512, 64), 'madera')

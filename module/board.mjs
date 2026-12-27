@@ -9,6 +9,10 @@ const hex = (c) => Number.parseInt(String(c).replace("#", ""), 16) || 0;
 export const colorOf = (g) => ({ fg2: "#7fd8ff", fg1: "#d9a441", sg: "#ffb52e" })[g] ?? "#7fd8ff";
 
 /* ───────── Figuras ───────── */
+/** Diámetro de peana en pulgadas. Los manuales admiten de 25 a 32 mm; la mayor se ve mejor. */
+export const BASES = { 25: 1, 28: 1.1, 32: 1.25 };
+export const base = () => BASES[game.settings.get(ID, "base")] ?? 1.25;
+export const widthOf = (a) => (a.type === "loot" ? 1 : base() * (a.has("grande") ? 1.5 : 1));
 export function posOf(d) {
   const s = canvas.dimensions.size, k = ppi();
   return { x: (d.x + (d.width * s) / 2) / k, y: (d.y + (d.height * s) / 2) / k, r: (Math.max(d.width, d.height) * s) / 2 / k, id: d.id };
@@ -69,15 +73,19 @@ export const moveOpts = (a) => {
   const s = a.system, fx = (k) => !!a.fx(k), ghost = a.has("etereo") || a.has("volador") || fx("plane") || fx("burrow");
   return { fly: a.has("volador") || a.has("etereo") || fx("plane") || fx("burrow"), noRough: ghost || a.has("levita") || a.has("excavador") || a.has("agil"), noClimb: ghost || a.has("levita") || a.has("trepador") || a.has("excavador") };
 };
+/** Para buscar camino: lo que cuesta trepar más de lo que la figura mueve en una acción hay que rodearlo. */
+export const passable = (T, a) => { const o = moveOpts(a), m = a.system.eff.move; return o.fly || o.noClimb ? T : T.map((t) => (t.height && 2 * Math.ceil(t.height) + 1 > m ? { ...t, solid: true } : t)); };
 export const circlePoly = (p, r, n = 40) => Array.from({ length: n }, (_, i) => ({ x: p.x + Math.cos((i / n) * 2 * Math.PI) * r, y: p.y + Math.sin((i / n) * 2 * Math.PI) * r }));
 const STYLE = {
-  niebla: ["#cfe6f2", 0.75, "#eef9ff"], humo: ["#565b60", 0.85, "#2b2e31"], vapor: ["#d8dcd6", 0.7, "#ffffff"], barro: ["#5b4630", 0.55, "#35281a"], muro: ["#6c7f8c", 0.95, "#1b2a34"], holo: ["#2ec4b6", 0.4, "#7ff5ea"], fuerza: ["#7fb7ff", 0.3, "#d6e8ff"],
-  puente: ["#d9c89f", 0.9, "#6b5227"], runa: ["#ff7a1a", 0.6, "#ffd23f"], circulo: ["#ffe9a8", 0.2, "#ffd23f"], ojo: ["#b88cff", 0.7, "#ffffff"], agua: ["#2d6f8f", 0.6, "#123647"], lava: ["#e2491b", 0.75, "#ffb52e"], ruina: ["#7b8790", 1, "#20282e"], escombro: ["#8b8f8c", 0.45, "#43494b"], bajo: ["#9a8f7c", 0.95, "#3b342a"], maleza: ["#5d6f4a", 0.6, "#2f3b24"], marca: ["#000000", 0.35, "#ffffff"], edificio: ["#58656e", 0.55, "#141b20"],
+  niebla: ["#cfe6f2", 0.75, "#eef9ff"], humo: ["#565b60", 0.85, "#2b2e31"], vapor: ["#d8dcd6", 0.7, "#ffffff"], barro: ["#5b4630", 0.6, "#35281a"], muro: ["#8fd3ee", 0.9, "#0d2430"], holo: ["#2ec4b6", 0.4, "#7ff5ea"], fuerza: ["#7fb7ff", 0.3, "#d6e8ff"],
+  puente: ["#ffffff", 1, "#2b1d0f", "madera"], runa: ["#ff7a1a", 0.6, "#ffd23f"], circulo: ["#ffe9a8", 0.2, "#ffd23f"], ojo: ["#b88cff", 0.7, "#ffffff"], agua: ["#ffffff", 0.9, "#0e3040", "agua"], lava: ["#ffffff", 0.95, "#3d0c04", "lava"],
+  ruina: ["#ffffff", 1, "#0d1114", "muro-*"], bajo: ["#d8cfbc", 1, "#0d1114", "muro-*"], escombro: ["#ffffff", 0.9, "#2c2b28", "escombro"], maleza: ["#ffffff", 0.9, "#17240f", "maleza"], edificio: ["#ffffff", 1, "#0d1114", "tejado-*"], marca: ["#0b1012", 0.55, "#ffffff"],
 };
-/** Dato de Drawing a partir de un polígono en pulgadas. */
+/** Dato de Drawing a partir de un polígono en pulgadas. La textura va a escala natural, sin deformarse. */
 export function drawingData(poly, key, piece = {}, extra = {}) {
-  const k = ppi(), xs = poly.map((p) => p.x * k), ys = poly.map((p) => p.y * k), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, [fill, alpha, stroke] = STYLE[key] ?? STYLE.marca;
-  return { author: game.user.id, x, y, shape: { type: "p", width: w, height: h, points: poly.flatMap((p) => [p.x * k - x, p.y * k - y]) }, fillType: 1, fillColor: fill, fillAlpha: alpha, strokeColor: stroke, strokeWidth: Math.max(2, Math.round(k / 28)), strokeAlpha: 0.9, text: extra.text ?? "", fontSize: Math.round(k * 0.34), textColor: "#ffffff", textAlpha: extra.text ? 1 : 0.01, hidden: false, locked: !!extra.locked, flags: { [ID]: { piece: { key, ...piece }, ...(extra.flags ?? {}) } } };
+  const k = ppi(), xs = poly.map((p) => p.x * k), ys = poly.map((p) => p.y * k), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, [fill, alpha, stroke, tx] = STYLE[key] ?? STYLE.marca;
+  const g = flag(canvas.scene).table ?? game.settings.get(ID, "game");
+  return { author: game.user.id, x, y, shape: { type: "p", width: w, height: h, points: poly.flatMap((p) => [p.x * k - x, p.y * k - y]) }, fillType: tx ? 2 : 1, ...(tx ? { texture: `systems/${ID}/assets/terreno/${tx.replace("*", g)}.webp` } : {}), fillColor: fill, fillAlpha: alpha, strokeColor: stroke, strokeWidth: Math.max(3, Math.round(k / (tx ? 16 : 26))), strokeAlpha: 0.95, text: extra.text ?? "", fontSize: Math.round(k * 0.42), textColor: "#ffffff", textAlpha: extra.text ? 1 : 0.01, hidden: false, locked: !!extra.locked, flags: { [ID]: { piece: { key, ...piece }, ...(extra.flags ?? {}) } } };
 }
 export const placeShape = (poly, key, piece, extra) => spawn("Drawing", [drawingData(poly, key, piece, extra)]);
 
@@ -125,9 +133,9 @@ export const seesPoint = (a, p) => { const A = posOf(a), ps = pieces().filter((q
 /* ───────── Herramientas sobre el lienzo ───────── */
 let active = null;
 export const cancelTool = () => active?.(null);
-const label = (txt, x, y, color) => { const t = new PIXI.Text(txt, { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: Math.max(16, ppi() * 0.34), fill: color, stroke: 0x000000, strokeThickness: 5 }); t.anchor.set(0.5, 1.4); t.position.set(x, y); return t; };
+const label = (txt, x, y, color) => { const t = new PIXI.Text(txt, { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: Math.max(18, 22 / (canvas.stage?.scale?.x || 1)), fill: color, stroke: 0x000000, strokeThickness: 5 }); t.anchor.set(0.5, 1.4); t.position.set(x, y); return t; };
 /** Bucle de colocación. draw(g, p, add) pinta; click(p, ev) devuelve un resultado, o undefined para seguir. */
-function tool({ hint, draw, click, back }) {
+function tool({ hint, draw, click, back, press }) {
   cancelTool();
   const view = canvas.app.view ?? canvas.app.canvas, box = new PIXI.Container(), g = new PIXI.Graphics();
   box.eventMode = "none";
@@ -152,7 +160,7 @@ function tool({ hint, draw, click, back }) {
       const v = click(pt(e), e);
       if (v !== undefined) end(v); else move(e);
     };
-    const key = (e) => { if (e.key === "Escape") { stop(e); end(null); } };
+    const key = (e) => { if (e.key === "Escape") { stop(e); end(null); } else if (!e.target?.closest?.("input, textarea, select") && press?.(e.key)) { stop(e); raf ||= requestAnimationFrame(paint); } };
     active = end;
     window.addEventListener("pointermove", move, true); window.addEventListener("pointerdown", down, true); window.addEventListener("keydown", key, true); window.addEventListener("contextmenu", ctx, true);
   });
@@ -166,9 +174,9 @@ export function planner(d, { budget, free = false, reject }) {
   const A = posOf(d), k = ppi(), T = free ? [] : terrain(), W = free ? [] : walls(), opts = free ? { fly: true } : moveOpts(d.actor), color = hex(colorOf(d.actor.system.game));
   const foes = figures().filter((o) => o.id !== d.id && hostile(d, o)).map(posOf), others = figures().filter((o) => o.id !== d.id).map(posOf);
   const plan = (p, pts = [A]) => {
-    const from = pts.at(-1), bad = (a, b) => W.some(([u, v]) => G.segHit(a, b, u, v)) || G.pathCost([a, b], T, opts).blocked;
+    const from = pts.at(-1), P = passable(T, d.actor), bad = (a, b) => W.some(([u, v]) => G.segHit(a, b, u, v)) || G.pathCost([a, b], P, opts).blocked;
     let tail = [p];
-    if (!free && !opts.fly && bad(from, p)) { const f = G.findPath(from, p, { terrain: T, walls: W, blockers: others.filter((o) => !foes.some((x) => x.id === o.id)), bounds: table(), r: A.r, opts }); if (f.length > 1) tail = f.slice(1); }
+    if (!free && !opts.fly && bad(from, p)) { const f = G.findPath(from, p, { terrain: passable(T, d.actor), walls: W, blockers: others.filter((o) => !foes.some((x) => x.id === o.id)), bounds: table(), r: A.r, opts }); if (f.length > 1) tail = f.slice(1); }
     const path = [...pts, ...tail], c = G.pathCost(path, T, opts), spent = G.pathCost(pts, T, opts).cost;
     const cut = c.cost > budget + 1e-6 ? [...pts, ...G.cutPath([from, ...tail], budget - spent, T, opts).slice(1)] : path;
     let q = cut.at(-1), snap = null;
@@ -188,12 +196,11 @@ export function pathTool(d, { budget, free = false, title = "Movimiento", reject
     draw: (g, p, add) => {
       cur = plan(p);
       const red = 0xff4433, c = cur.why ? red : color;
-      g.lineStyle(3, color, 0.9).beginFill(color, 0.07).drawCircle(A.x * k, A.y * k, (budget + A.r) * k).endFill();
+      g.lineStyle(8, 0x05080a, 0.7).drawCircle(A.x * k, A.y * k, (budget + A.r) * k).lineStyle(4, color, 1).beginFill(color, 0.07).drawCircle(A.x * k, A.y * k, (budget + A.r) * k).endFill();
       for (const o of foes) if (!free) g.lineStyle(2, red, 0.35).beginFill(red, 0.06).drawCircle(o.x * k, o.y * k, (o.r + 1) * k).endFill();
       g.lineStyle(A.r * 2 * k, c, 0.16).moveTo(A.x * k, A.y * k);
       for (const q of cur.points.slice(1)) g.lineTo(q.x * k, q.y * k);
-      g.lineStyle(4, c, 1).moveTo(A.x * k, A.y * k);
-      for (const q of cur.points.slice(1)) g.lineTo(q.x * k, q.y * k);
+      for (const [w, col] of [[10, 0x05080a], [5, c]]) { g.lineStyle(w, col, 1).moveTo(A.x * k, A.y * k); for (const q of cur.points.slice(1)) g.lineTo(q.x * k, q.y * k); }
       for (const q of pts.slice(1)) g.lineStyle(2, 0xffffff, 1).beginFill(c, 1).drawCircle(q.x * k, q.y * k, 5).endFill();
       g.lineStyle(4, c, 1).beginFill(c, 0.35).drawCircle(cur.end.x * k, cur.end.y * k, A.r * k).endFill();
       add(label(cur.why ?? `${cur.cost.toFixed(1)}″ de ${budget}″${cur.contact ? " · ¡combate!" : cur.off ? " · fuera de la mesa" : ""}`, cur.end.x * k, cur.end.y * k - A.r * k, cur.why ? 0xff8877 : 0xffffff));
@@ -233,6 +240,27 @@ export function lineTool(d, { l, w, range = 24, title = "Coloca la pieza" }) {
     back: () => { if (!at) return false; at = null; return true; },
   });
 }
+/** Sello del taller: coloca piezas seguidas hasta pulsar Esc. make(p, grados, escala) da polígonos; put(polígonos) las crea. */
+export function stampTool({ make, put, title }) {
+  const k = ppi(), c = hex(colorOf(game.settings.get(ID, "game")));
+  let deg = 0, size = 1;
+  return tool({
+    hint: `${title}: clic coloca · R gira · + y − cambian el tamaño · Esc termina`,
+    draw: (g, p, add) => {
+      const P = make(p, deg, size);
+      for (const poly of P) g.lineStyle(4, 0xffffff, 1).beginFill(c, 0.45).drawPolygon(poly.flatMap((q) => [q.x * k, q.y * k])).endFill();
+      const xs = P.flat().map((q) => q.x), ys = P.flat().map((q) => q.y);
+      add(label(`${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}″`, p.x * k, Math.min(...ys) * k, 0xffffff));
+    },
+    click: (p) => void put(make(p, deg, size)),
+    press: (key) => { if (/^r$/i.test(key)) deg = (deg + (key === "R" ? 345 : 15)) % 360; else if (key === "+") size = Math.min(2.5, size + 0.25); else if (key === "-") size = Math.max(0.5, size - 0.25); else return false; return true; },
+  });
+}
+/** Goma: cada clic borra la pieza o el contador que haya debajo. */
+export function eraseTool(kill) {
+  const k = ppi(), at = (p) => pieces().findLast((x) => G.inShape(p, x)) ?? null;
+  return tool({ hint: "Goma: clic borra la pieza · Esc termina", draw: (g, p) => { const x = at(p); if (x) g.lineStyle(5, 0xff4433, 1).beginFill(0xff4433, 0.45).drawPolygon(x.poly.flatMap((q) => [q.x * k, q.y * k])).endFill(); else g.lineStyle(3, 0xff4433, 1).drawCircle(p.x * k, p.y * k, 0.3 * k); }, click: (p) => void (at(p) && kill(at(p).doc)) });
+}
 /** Plantilla de lanzallamas del manual. */
 export function flameTool(d, { title = "Lanzallamas", avoid = null } = {}) {
   const A = posOf(d), k = ppi();
@@ -251,12 +279,15 @@ export function flameTool(d, { title = "Lanzallamas", avoid = null } = {}) {
 /** Figuras tocadas por la plantilla que no estén tapadas del todo por terreno sólido. */
 export const flameHits = (d, poly) => figures().filter((t) => t.id !== d.id && G.touches(posOf(t), { poly }) && sight(posOf(d), t, { shooter: d, game: "fg2" }).clear);
 
+/** Lleva la cámara a una figura solo si ha quedado fuera de la vista. */
+export const look = (t) => { const p = t.object?.center; if (!p) return; const v = canvas.clientCoordinatesFromCanvas?.(p), m = 160; if (!v || v.x < m || v.y < m || v.x > window.innerWidth - m - 300 || v.y > window.innerHeight - m) canvas.animatePan({ x: p.x, y: p.y, duration: 350 }); };
 /** Destello breve sobre el lienzo, visible para todos. */
 export function flash(shape, color = "#ff8a1f", ms = 900, broadcast = true) {
   if (broadcast) game.socket.emit(`system.${ID}`, { fx: { shape, color, ms } });
   const g = new PIXI.Graphics(), k = ppi(), c = hex(color), t0 = performance.now();
   g.eventMode = "none";
   if (shape.line) g.lineStyle(5, c, 1).moveTo(shape.line[0].x * k, shape.line[0].y * k).lineTo(shape.line[1].x * k, shape.line[1].y * k);
+  else if (shape.path) { const at = (q) => [q.x * k, q.y * k], e = shape.path.at(-1); for (const [w, col, al] of [[12, 0x05080a, 0.7], [6, c, 1]]) { g.lineStyle(w, col, al).moveTo(...at(shape.path[0])); for (const q of shape.path.slice(1)) g.lineTo(...at(q)); g.drawCircle(...at(e), (shape.r ?? 0.5) * k); } }
   else if (shape.circle) g.lineStyle(4, 0xffffff, 0.9).beginFill(c, 0.55).drawCircle(shape.circle.x * k, shape.circle.y * k, shape.circle.r * k).endFill();
   else g.lineStyle(3, 0xffffff, 0.8).beginFill(c, 0.55).drawPolygon(shape.poly.flatMap((q) => [q.x * k, q.y * k])).endFill();
   canvas.interface.addChild(g);
@@ -267,36 +298,52 @@ export function flash(shape, color = "#ff8a1f", ms = 900, broadcast = true) {
 /* ───────── Indicadores sobre las fichas ───────── */
 const texOf = new Map();
 const tex = (n) => { if (!texOf.has(n)) texOf.set(n, PIXI.Texture.from(icon(n))); return texOf.get(n); };
+/** Aro de banda, Salud en número y color, estados arriba, y contorno para quien puede activarse o está activo. */
 export function badge(token) {
   const a = token.document.actor;
   token._fg?.destroy({ children: true });
   token._fg = null;
-  if (!a?.isFigure || !token.mesh) return;
-  let on = true;
-  try { on = game.settings.get(ID, "badges"); } catch { /* aún sin registrar */ }
-  if (!on) return;
-  const s = a.system, box = new PIXI.Container(), w = token.w, h = token.h, u = Math.min(w, h), band = game.actors.get(a.side), col = hex(band?.system.color ?? "#b3261e");
+  if (!a?.isFigure || !token.mesh || !game.settings.get(ID, "badges")) return;
+  const s = a.system, box = new PIXI.Container(), w = token.w, h = token.h, u = Math.min(w, h), R = u / 2, x = w / 2, y = h / 2, col = hex(game.actors.get(a.side)?.system.color ?? "#ff3b30");
   box.eventMode = "none";
-  const g = box.addChild(new PIXI.Graphics());
-  g.lineStyle(Math.max(3, u * 0.05), col, 1).drawCircle(w / 2, h / 2, u / 2);
-  const hp = s.health.value / s.health.max;
-  g.lineStyle(Math.max(4, u * 0.09), hp > 0.6 ? 0x59c36a : hp > 0.3 ? 0xf0b429 : 0xe5482d, 1).arc(w / 2, h / 2, u / 2 + u * 0.07, Math.PI / 2, Math.PI / 2 + Math.PI * 2 * Math.max(0, hp));
-  g.lineStyle(2, 0x000000, 0.8).beginFill(0x101418, 0.95).drawCircle(w * 0.5, h * 1.0, u * 0.17).endFill();
-  const t = box.addChild(new PIXI.Text(String(s.health.value), { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: u * 0.24, fill: 0xffffff }));
-  t.anchor.set(0.5);
-  t.position.set(w * 0.5, h * 1.0);
+  const g = box.addChild(new PIXI.Graphics()), id = token.document.id, ring = (r, width, c, al = 1) => g.lineStyle(width, c, al).drawCircle(x, y, r);
+  if (s.act.done) g.beginFill(0x05080a, 0.55).drawCircle(x, y, R * 0.92).endFill();
+  ring(R * 0.95, u * 0.15, 0x05080a);
+  ring(R * 0.95, u * 0.09, col, s.act.done ? 0.55 : 1);
+  if (active_ === id) { ring(R * 1.2, u * 0.13, 0x05080a); ring(R * 1.2, u * 0.08, 0xffffff); } else if (ready_.has(id)) { ring(R * 1.13, u * 0.07, 0x05080a); ring(R * 1.13, u * 0.035, 0xffffff); }
+  const hp = s.health.value / s.health.max, hc = hp > 0.6 ? 0x7be38b : hp > 0.3 ? 0xffc93c : 0xff6a55, txt = box.addChild(new PIXI.Text(String(s.health.value), { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: u * 0.29, fill: 0x05080a }));
+  txt.resolution = 3;
+  const pw = Math.max(u * 0.36, txt.width + u * 0.16), ph = u * 0.31;
+  g.lineStyle(u * 0.045, 0x05080a, 1).beginFill(hc).drawRoundedRect(x - pw / 2, h * 0.98 - ph / 2, pw, ph, ph / 2).endFill();
+  txt.anchor.set(0.5);
+  txt.position.set(x, h * 0.98);
   const marks = [];
-  if (s.state.loot.length) marks.push(["swap-bag", 0xffd23f]);
-  if (s.wounded) marks.push(["bleeding-wound", 0xff5544]);
-  if (s.state.poisoned) marks.push(["poison-bottle", 0x7bd14a]);
+  if (s.state.loot.length) marks.push(["swap-bag", 0xffc93c]);
+  if (s.wounded) marks.push(["bleeding-wound", 0xff6a55]);
+  if (s.state.poisoned) marks.push(["poison-bottle", 0x8fe05a]);
   if (s.state.stunned) marks.push(["knocked-out-stars", 0xffe08a]);
-  if (a.gear((i) => i.system.jammed).length) marks.push(["jammed", 0xffa04d]);
+  if (a.gear((i) => i.system.jammed).length) marks.push(["cross-mark", 0xffa04d]);
   if (a.effectsOf.length) marks.push(["sparkles", 0x9fd8ff]);
-  marks.slice(0, 5).forEach(([n, c], i) => { const m = box.addChild(new PIXI.Sprite(tex(n === "jammed" ? "cross-mark" : n))), z = u * 0.26, an = -Math.PI * 0.85 + i * 0.55; m.width = m.height = z; m.anchor.set(0.5); m.tint = c; m.position.set(w / 2 + Math.cos(an) * u * 0.56, h / 2 + Math.sin(an) * u * 0.56); });
-  if (s.act.done) { g.beginFill(0x000000, 0.42).lineStyle(0).drawCircle(w / 2, h / 2, u / 2).endFill(); }
-  if (token.document.actor.id && active_ === token.id) g.lineStyle(4, 0xffffff, 1).drawCircle(w / 2, h / 2, u / 2 + u * 0.16);
+  marks.slice(0, 4).forEach(([n, c], i, l) => {
+    const an = -Math.PI / 2 + (i - (l.length - 1) / 2) * 0.62, z = u * 0.17, cx = x + Math.cos(an) * R, cy = y + Math.sin(an) * R, m = new PIXI.Sprite(tex(n));
+    g.lineStyle(u * 0.03, 0x05080a, 1).beginFill(c).drawCircle(cx, cy, z).endFill();
+    m.anchor.set(0.5); m.width = m.height = z * 1.5; m.tint = 0x05080a; m.position.set(cx, cy);
+    box.addChild(m);
+  });
   token._fg = token.addChild(box);
 }
+let ready_ = new Set();
+/** Marca quién puede activarse ahora y dibuja las 3″ alrededor de su líder. */
+export function setReady(ids, boss = null) {
+  const key = [...ids, "|", boss?.id, boss?.x, boss?.y].join(), k = ppi();
+  if (key === setReady.key) return;
+  setReady.key = key;
+  ready_ = new Set(ids);
+  if (setReady.g && !setReady.g.destroyed) setReady.g.destroy();
+  setReady.g = null;
+  if (boss) { const p = posOf(boss), g = (setReady.g = new PIXI.Graphics()), c = hex(game.actors.get(boss.actor.side)?.system.color); g.eventMode = "none"; g.lineStyle(7, 0x05080a, 0.6).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).lineStyle(3, c, 1).beginFill(c, 0.06).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).endFill(); canvas.interface.addChild(g); }
+  refreshBadges();
+}
 let active_ = null;
-export const setActive = (id) => { active_ = id; for (const t of canvas.tokens?.placeables ?? []) badge(t); };
+export const setActive = (id) => { if (active_ === id) return; active_ = id; refreshBadges(); };
 export const refreshBadges = foundry.utils.debounce(() => { for (const t of canvas.tokens?.placeables ?? []) badge(t); }, 60);

@@ -4,7 +4,10 @@ import * as D from "./models.mjs";
 import { FGActor, FGItem } from "./documents.mjs";
 import { FigureSheet, BandSheet, LootSheet, GearSheet, hookDrops } from "./sheets.mjs";
 import { CreatorApp } from "./creator.mjs";
-import { TableApp, createTable } from "./table.mjs";
+import { TableApp } from "./table.mjs";
+import { createTable, syncCustom } from "./maps.mjs";
+import { WorkshopApp } from "./workshop.mjs";
+import { ChronicleApp, hookChronicle } from "./chronicle.mjs";
 import * as B from "./board.mjs";
 import * as A from "./actions.mjs";
 import * as M from "./match.mjs";
@@ -15,6 +18,10 @@ import { registrarSoporte } from "./soporte.mjs";
 
 const REPO = "foundryvtt_frostgrave";
 const paint = () => { for (const k of Object.keys(GAMES)) document.body.classList.toggle(`fg-body-${k}`, k === setting("game")); M.draw(); };
+const refresh = () => { for (const k of ["fg-table", "fg-workshop", "fg-chronicle"]) foundry.applications.instances.get(k)?.render(); };
+/** Lleva las figuras de la escena al diámetro elegido sin moverlas de su centro. */
+const sized = (t) => { const w = B.widthOf(t.actor), d = ((t.width - w) * canvas.dimensions.size) / 2; return { width: w, height: w, x: Math.round(t.x + d), y: Math.round(t.y + d) }; };
+const resize = () => { if (canvas?.scene && game.users.activeGM?.id === game.user.id) canvas.scene.updateEmbeddedDocuments("Token", canvas.scene.tokens.filter((t) => t.actor?.isFigure).map((t) => ({ _id: t.id, ...sized(t) })), { [ID]: true }); };
 Hooks.once("init", () => {
   const S = (key, d) => game.settings.register(ID, key, { scope: "world", config: true, ...d });
   S("game", { name: "Ambientación", hint: "Cambia el aspecto de la interfaz, el chat y los dados. Cada hoja conserva el estilo de su propio juego.", type: String, choices: Object.fromEntries(Object.values(GAMES).map((g) => [g.key, g.label])), default: "fg2", onChange: paint });
@@ -27,7 +34,11 @@ Hooks.once("init", () => {
   S("fastShots", { scope: "client", name: "Disparo rápido", hint: "Si solo hay un blanco posible, dispara sin preguntar.", type: Boolean, default: false });
   S("fastAI", { name: "Criaturas veloces", hint: "Reduce la pausa entre las criaturas automáticas.", type: Boolean, default: false });
   S("badges", { scope: "client", name: "Anillos en las fichas", hint: "Color de banda, Salud y estados alrededor de cada figura.", type: Boolean, default: true, onChange: () => B.refreshBadges() });
-  S("match", { config: false, type: Object, default: {}, onChange: () => { M.draw(); foundry.applications.instances.get("fg-table")?.render(); } });
+  S("base", { name: "Peanas", hint: "Los manuales admiten peanas de 25 a 32 mm. La mayor se ve mejor; cambia el tamaño de las figuras de la escena abierta.", type: String, choices: { 32: "32 mm (1,25″)", 28: "28 mm (1,1″)", 25: "25 mm (1″)" }, default: "32", onChange: resize });
+  S("squad", { scope: "client", config: false, type: Boolean, default: true, onChange: () => M.draw() });
+  S("scenarios", { config: false, type: Array, default: [], onChange: () => { syncCustom(); refresh(); } });
+  S("campaigns", { config: false, type: Array, default: [], onChange: refresh });
+  S("match", { config: false, type: Object, default: {}, onChange: () => { M.draw(); refresh(); } });
 
   Object.assign(CONFIG.Actor, { documentClass: FGActor });
   Object.assign(CONFIG.Item, { documentClass: FGItem });
@@ -53,15 +64,17 @@ Hooks.once("init", () => {
   const doIt = (k) => () => { if (M.selected()) M.action(k, {}); };
   key("mover", "Mover la figura elegida", "KeyM", doIt("move")); key("combatir", "Combatir", "KeyF", doIt("fight")); key("disparar", "Disparar", "KeyD", doIt("shoot")); key("lanzar", "Lanzar hechizo o activar poder", "KeyH", doIt("power"));
   key("recoger", "Recoger o desbloquear", "KeyR", doIt("loot")); key("activar", "Activar o acabar la activación", "KeyE", () => { const t = M.selected(); if (t) M.action(t.id === M.get().current ? "finish" : "activate", {}); });
-  key("mesa", "Mesa de guerra (director)", "KeyG", () => game.user.isGM && TableApp.open()); key("creador", "Creador de banda", "KeyC", () => new CreatorApp().render(true));
+  key("mesa", "Mesa de guerra (director)", "KeyG", () => game.user.isGM && TableApp.open()); key("taller", "Taller de mapas y escenarios (director)", "KeyT", () => game.user.isGM && WorkshopApp.open()); key("campana", "Campaña", "KeyP", () => ChronicleApp.open()); key("ordenes", "Cumplir las órdenes", "KeyO", () => M.action("orders", {})); key("creador", "Creador de banda", "KeyC", () => new CreatorApp().render(true));
   hookChat();
   hookDice();
   hookDrops();
-  game.frostgrave = { CreatorApp, TableApp, createTable, M, B, A, C };
+  hookChronicle();
+  game.frostgrave = { CreatorApp, TableApp, WorkshopApp, ChronicleApp, createTable, M, B, A, C };
   registrarSoporte({ id: ID, tipo: "system", titulo: "Frostgrave y Stargrave", repo: REPO });
 });
 Hooks.once("ready", () => {
   hookSocket();
+  syncCustom();
   M.hookHud();
   paint();
   if (game.user.isGM && !game.actors.some((a) => a.type === "band")) { CreatorHint(); }
@@ -69,6 +82,7 @@ Hooks.once("ready", () => {
 const CreatorHint = () => ui.notifications.info("Crea una banda con Mayús + C y prepara la mesa con Mayús + G.");
 
 /* ───────── Fichas ───────── */
+Hooks.on("preCreateToken", (t) => { if (!t.actor || !(t.actor.isFigure || t.actor.type === "loot") || t.parent?.grid?.units !== "in") return; const w = B.widthOf(t.actor), d = ((t.width - w) * t.parent.grid.size) / 2; t.updateSource({ width: w, height: w, x: Math.round(t.x + d), y: Math.round(t.y + d) }); });
 Hooks.on("drawToken", (t) => B.badge(t));
 Hooks.on("refreshToken", (t, f) => { if (f?.refreshSize && t._fg) B.badge(t); });
 for (const h of ["updateActor", "createItem", "updateItem", "deleteItem"]) Hooks.on(h, (d) => {
@@ -106,6 +120,8 @@ Hooks.on("getSceneControlButtons", (c) => {
   let i = Object.keys(t).length;
   const add = (name, title, ic, fn, vis = true) => { if (vis) t[name] = { name, title, icon: ic, order: i++, button: true, visible: true, onChange: () => fn() }; };
   add("fgTable", "Mesa de guerra (Mayús + G)", "fa-solid fa-dice-d20", () => TableApp.open(), game.user.isGM);
+  add("fgWorkshop", "Taller de mapas y escenarios (Mayús + T)", "fa-solid fa-compass-drafting", () => WorkshopApp.open(), game.user.isGM);
+  add("fgCampaign", "Campaña (Mayús + P)", "fa-solid fa-map-location-dot", () => ChronicleApp.open());
   add("fgCreator", "Creador de banda (Mayús + C)", "fa-solid fa-hat-wizard", () => new CreatorApp().render(true));
 });
 Hooks.on("renderActorDirectory", (app, html) => {
@@ -113,7 +129,7 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (el.querySelector(".fg-side")) return;
   const d = document.createElement("div");
   d.className = `fg-side ${theme()}`;
-  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}`;
-  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); });
+  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button>`;
+  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); });
   el.querySelector(".directory-header")?.append(d);
 });

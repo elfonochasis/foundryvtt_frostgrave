@@ -20,8 +20,8 @@ https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/s
 
 1. En los ajustes del sistema, elige la **ambientación**. Cambia la interfaz, el chat y los dados; cada hoja conserva el aspecto de su propio juego.
 2. Cada jugador abre el **creador de banda** (`Mayús + C`). Lleva la cuenta del dinero, los huecos, las escuelas o trasfondos y los límites de especialistas. *Sorpréndeme* monta una banda válida al azar.
-3. El director abre la **mesa de guerra** (`Mayús + G`): crea la escena a escala (100 píxeles = 1″), reparte escenografía, elige o sortea el escenario, coloca los tesoros a las distancias del manual y despliega las bandas.
-4. **Empezar la partida**. La barra superior marca turno y fase; la inferior, lo que puede hacer la figura elegida.
+3. El director abre la **mesa de guerra** (`Mayús + G`), elige escenario y pulsa *Montar todo*: crea la mesa a escala, reparte escenografía, coloca los tesoros a las distancias del manual y despliega las bandas. También puede hacerse paso a paso.
+4. **Empezar la partida**. La barra superior marca turno y fase; la inferior, lo que puede hacer la figura elegida; el panel de la izquierda, el estado de tu banda.
 5. Al terminar, la pestaña **Después** de la hoja de banda lleva la secuencia completa.
 
 | Atajo | Acción |
@@ -33,7 +33,10 @@ https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/s
 | `Mayús + H` | Lanzar un hechizo o activar un poder |
 | `Mayús + R` | Recoger tesoro o desbloquear botín |
 | `Mayús + C` | Creador de banda |
+| `Mayús + O` | Cumplir las órdenes de los aliados |
+| `Mayús + P` | Campaña |
 | `Mayús + G` | Mesa de guerra (director) |
+| `Mayús + T` | Taller de mapas y escenarios (director) |
 
 ## Qué automatiza
 
@@ -48,9 +51,26 @@ https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/s
 
 Con [Dice So Nice](https://foundryvtt.com/packages/dice-so-nice) cada ambientación tiene sus propios dados.
 
-## Escenografía
+## Aliados y órdenes
 
-Las piezas son dibujos con reglas dentro: muro alto, edificio, muro bajo, terreno difícil, maleza, agua y lava. Se mueven con la herramienta de dibujo. Los muros de Foundry también cortan el paso y la visión, así que sirve cualquier mapa propio.
+El panel de la izquierda lista tu banda con su Salud, quién puede activarse ahora (punto de color) y quién ya ha actuado. A cada soldado se le puede dar una orden: *escoltar*, *tesoro*, *atacar*, *aguantar* o *retirarse*. **Cumplir órdenes** activa seguidas a las figuras listas que tengan una, con las mismas reglas y límites que a mano. Las órdenes son una ayuda del sistema, no una regla del manual.
+
+Si varios jugadores comparten banda, el director reparte las figuras en la columna *La lleva* de la hoja de banda.
+
+## Taller de mapas y escenarios
+
+- **Mapa**: mesas de 2 a 6 pies, también rectangulares, con dos suelos por ambientación o tu propio mapa. Cuatro planos para generar escenografía (ruinas dispersas, barrio, plaza y canal), con opción de simetría. Catorce piezas para colocar a mano: `R` gira, `+` y `−` cambian el tamaño, `Esc` termina.
+- **Escenarios**: escribe preparación, reglas y experiencia, guarda la mesa abierta tal como está y añade sucesos (cuándo, con qué tirada, qué aparece y dónde). Los tuyos salen junto a los del manual y se exportan a un archivo.
+
+Las piezas son dibujos con reglas dentro. Se mueven con la herramienta de dibujo. Los muros de Foundry también cortan el paso y la visión.
+
+## Campañas
+
+`Mayús + P` abre la campaña: aventuras formadas por misiones encadenadas, que se abren según el resultado de las anteriores y pueden mantenerse en secreto. *Jugar esta misión* prepara la mesa de guerra. Al terminar la partida se anota el resultado, se reparten las recompensas y se abre el camino siguiente. Los jugadores ven el mapa y la crónica, sin editar.
+
+## Escala
+
+Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,25″), el máximo que admiten los manuales, porque se ven mejor; en los ajustes se pueden bajar a 28 o 25 mm. Con un mapa propio a otra escala, el taller avisa y ofrece *Ajustar escala*.
 
 ## Qué resuelve la mesa
 
@@ -76,7 +96,7 @@ npm test
 npm run build:packs
 ```
 
-Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/build_maps.py`, los tres tapetes.
+Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/build_maps.py`, suelos y texturas; `node tools/build_banners.mjs`, las cabeceras.
 
 ## Créditos
 

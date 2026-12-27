@@ -71,10 +71,10 @@ export function findPath(a, b, { terrain = [], walls = [], blockers = [], bounds
   const P = (n) => ({ x: X(n.i - O), y: Y(n.j - O) }), done = new Set();
   let best = null, bestD = Infinity, count = 0;
   const free = (p) => p.x - r >= bounds.x0 && p.y - r >= bounds.y0 && p.x + r <= bounds.x1 && p.y + r <= bounds.y1 && !blockers.some((c) => dist(p, c) < r + c.r - 0.05) && !terrain.some((t) => t.solid && !opts.fly && shapeDist(p, t) < r * 0.5);
-  while (open.length && count++ < 9000) {
-    let m = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].f < open[m].f) m = i;
-    const { k } = open.splice(m, 1)[0];
+  const push = (e) => { let i = open.push(e) - 1; for (let u; i && open[(u = (i - 1) >> 1)].f > e.f; i = u) open[i] = open[u]; open[i] = e; };
+  const pop = () => { const top = open[0], e = open.pop(); if (open.length) { let i = 0; for (let c; (c = 2 * i + 1) < open.length; i = c) { if (c + 1 < open.length && open[c + 1].f < open[c].f) c++; if (open[c].f >= e.f) break; open[i] = open[c]; } open[i] = e; } return top; };
+  while (open.length && count++ < 20000) {
+    const { k } = pop();
     if (done.has(k)) continue;
     done.add(k);
     const n = seen.get(k), p = P(n), d = dist(p, b);
@@ -86,11 +86,15 @@ export function findPath(a, b, { terrain = [], walls = [], blockers = [], bounds
       const np = P({ i, j });
       if (!free(np) || walls.some(([u, v]) => segHit(p, np, u, v) || segDist(np, u, v) < r * 0.35)) continue;
       const g = n.g + pathCost([p, np], terrain, opts).cost;
-      if (g < (seen.get(q)?.g ?? Infinity)) { seen.set(q, { g, i, j, from: k }); open.push({ f: g + dist(np, b), k: q }); }
+      if (g < (seen.get(q)?.g ?? Infinity)) { seen.set(q, { g, i, j, from: k }); push({ f: g + dist(np, b), k: q }); }
     }
   }
-  const out = [];
-  for (let n = best; n; n = n.from == null ? null : seen.get(n.from)) out.unshift({ ...P(n), g: n.g });
+  const raw = [];
+  for (let n = best; n; n = n.from == null ? null : seen.get(n.from)) raw.unshift({ ...P(n), g: n.g });
+  // Tensa el camino: quita los escalones de la rejilla si el tramo recto está libre y no cuesta más
+  const clear = (u, v) => { const n = Math.ceil(dist(u, v) / 0.2); for (let i = 1; i <= n; i++) { const p = lerp(u, v, i / n); if (!free(p) || walls.some(([c, d]) => segDist(p, c, d) < r * 0.35)) return false; } return !walls.some(([c, d]) => segHit(u, v, c, d)) && pathCost([u, v], terrain, opts).cost <= v.g - u.g + 0.02; };
+  const out = [raw[0]];
+  for (let i = 0; i < raw.length - 1; ) { let j = Math.min(raw.length - 1, i + 60); while (j > i + 1 && !clear(raw[i], raw[j])) j--; out.push(raw[j]); i = j; }
   return out;
 }
 /** Recorta un camino a un presupuesto de movimiento. */

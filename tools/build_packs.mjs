@@ -62,6 +62,9 @@ LS.forEach((g, gi) => {
 [["Mover", "move", "walking-boot"], ["Combatir", "fight", "crossed-swords"], ["Disparar", "shoot", "targeting"], ["Hechizo o poder", "power", "spell-book"], ["Recoger o desbloquear", "loot", "open-treasure-chest"], ["Usar objeto", "item", "swap-bag"], ["Automática (criatura)", "ai", "brain"]].forEach(([n, k, i], s) => put("macros", "macros", k, { name: n, type: "script", scope: "global", img: icon(i), command: `game.frostgrave.M.action("${k}", {});` }, s));
 put("macros", "macros", "mesa", { name: "Mesa de guerra", type: "script", scope: "global", img: icon("treasure-map"), command: "game.user.isGM && game.frostgrave.TableApp.open();" }, 20);
 put("macros", "macros", "creador", { name: "Creador de banda", type: "script", scope: "global", img: icon("three-friends"), command: "new game.frostgrave.CreatorApp().render(true);" }, 21);
+put("macros", "macros", "ordenes", { name: "Cumplir órdenes", type: "script", scope: "global", img: icon("run"), command: `game.frostgrave.M.action("orders", {});` }, 22);
+put("macros", "macros", "taller", { name: "Taller de mapas", type: "script", scope: "global", img: icon("position-marker"), command: "game.user.isGM && game.frostgrave.WorkshopApp.open();" }, 23);
+put("macros", "macros", "campana", { name: "Campaña", type: "script", scope: "global", img: icon("open-book"), command: "game.frostgrave.ChronicleApp.open();" }, 24);
 void [KINDS, UNWANTED];
 fs.rmSync(`${root}/packs`, { recursive: true, force: true });
 fs.mkdirSync(`${root}/packs`, { recursive: true });

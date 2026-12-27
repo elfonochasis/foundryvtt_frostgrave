@@ -313,7 +313,7 @@ export async function guns(a) {
   const { gearData } = await import("./config.mjs");
   return [...a.guns, ...integrated(a).map((k) => { const d = gearData("sg", k); return { id: `int-${k}`, name: `${d.name} integrada`, img: d.img, system: { ...d.system, jammed: false, loaded: true }, integrated: true }; })];
 }
-export async function shootAction(t, { free = false, double = null } = {}) {
+export async function shootAction(t, { free = false, double = null, auto = false } = {}) {
   const a = t.actor, g = a.system.game, list = await guns(a);
   if (a.fx("blind")) return warn("La luz cegadora le impide disparar.");
   if (!list.length) return warn(`${nm(t)} no lleva armas a distancia.`);
@@ -321,7 +321,7 @@ export async function shootAction(t, { free = false, double = null } = {}) {
   if (inWater(t)) return warn("No puede disparar en agua profunda.");
   if (g !== "sg" && a.system.act.shot && M.on()) return warn("Solo un disparo por activación.");
   const ready = (i) => !i.system.jammed && i.system.loaded;
-  const w = list.length === 1 ? list[0] : await pick("¿Con qué arma?", list.map((i) => ({ value: i, label: i.name, img: i.img, hint: i.system.jammed ? "Encasquillada" : !i.system.loaded ? "Sin cargar" : `Alcance ${i.system.weapon.range}″ · daño ${sign((i.system.weapon.dmg ?? 0) + (i.system.bonus.dmg ?? 0))}`, disabled: !ready(i) })), { g });
+  const w = auto ? list.find((i) => ready(i) && !i.system.weapon.grenade && !i.system.weapon.flame) ?? list[0] : list.length === 1 ? list[0] : await pick("¿Con qué arma?", list.map((i) => ({ value: i, label: i.name, img: i.img, hint: i.system.jammed ? "Encasquillada" : !i.system.loaded ? "Sin cargar" : `Alcance ${i.system.weapon.range}″ · daño ${sign((i.system.weapon.dmg ?? 0) + (i.system.bonus.dmg ?? 0))}`, disabled: !ready(i) })), { g });
   if (!w) return;
   if (!ready(w)) return warn(w.system.jammed ? "El arma está encasquillada: gasta una acción en despejarla." : "La ballesta está descargada: gasta una acción en recargar.");
   if (w.system.weapon.quiver && !a.gear((i) => i.system.base === "carcaj").length && member(a)) return warn("Necesita un carcaj.");
@@ -329,9 +329,9 @@ export async function shootAction(t, { free = false, double = null } = {}) {
   const W = w.system.weapon;
   if (W.grenade) return grenade(t, w);
   if (W.flame) return flamer(t, w);
-  const x = await pickTarget(t, { range: W.range });
+  const x = auto ? targets(t, { range: W.range }).find((y) => !B.engaged(y.t).length) : await pickTarget(t, { range: W.range });
   if (!x) return;
-  const opts = await shotDialog(t, x, w);
+  const opts = auto ? {} : await shotDialog(t, x, w);
   if (!opts) return;
   const two = W.rapid && opts.mode === "dos", both = W.rapid && opts.mode === "ambas";
   let second = null;
@@ -448,7 +448,7 @@ export async function flamer(t, w, { count = 1, b = null, spend = true } = {}) {
 }
 
 /* ───────── Movimiento ───────── */
-export async function moveAction(t, { kind = "mover", to = null } = {}) {
+export async function moveAction(t, { kind = "mover", to = null, sure = false } = {}) {
   const a = t.actor, s = a.system;
   if (B.engaged(t).length) return warn("Trabado en combate: no puede moverse.");
   if (a.fx("pinned")) return warn(`${a.fx("pinned").name}: no puede moverse. Vence a la mano para liberarte.`);
@@ -471,7 +471,7 @@ export async function moveAction(t, { kind = "mover", to = null } = {}) {
   else path = await B.pathTool(t, { budget, title: `${nm(t)}: hasta ${budget}″`, free: !!jump, reject: ward });
   if (!path) return;
   if (path.contact) { const f = nearestFoe(t, path.end); if (f && !(await passWard(t, f, "forma"))) return; if (f && !(await passWard(t, f, "belleza"))) return; }
-  if (path.off && !(await confirm("Salir de la mesa", `¿${esc(nm(t))} abandona la mesa? No podrá volver.${s.state.loot.length ? " Pondrá a salvo lo que lleva." : ""}`, { g: s.game }))) return;
+  if (path.off && !sure && !(await confirm("Salir de la mesa", `¿${esc(nm(t))} abandona la mesa? No podrá volver.${s.state.loot.length ? " Pondrá a salvo lo que lleva." : ""}`, { g: s.game }))) return;
   if (jump) await useOne(jump);
   await M.spend(t, "mover", { inches: path.cost, moved: true });
   await finishMove(t, path);

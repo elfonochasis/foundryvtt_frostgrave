@@ -6,6 +6,7 @@ import * as B from "./board.mjs";
 import * as A from "./actions.mjs";
 import { checkEffects, castPower, useItem } from "./cast.mjs";
 import { ask, confirm, pick, say, d20, face, btn, warn, setting, CHAT, settle, theme } from "./ui.mjs";
+import { ORDERS, orderOf, setOrder, runOrder, runOrders } from "./orders.mjs";
 import { up, asGM, delItems, delDrawing, delToken } from "./socket.mjs";
 
 export const EMPTY = { active: false, game: "fg2", scene: "", turn: 0, phase: -1, bands: [], order: [], idx: 0, init: {}, eligible: [], used: 0, group: [], current: "", storm: 0, words: [], dark: 0, taken: 0, scenario: "", fired: [], unwanted: false, fast: [], timewalk: null, surprised: [], scope: [], bellOff: false, counts: {} };
@@ -28,7 +29,7 @@ export const REMOTE = {
     const folder = game.folders.find((f) => f.type === "Actor" && f.getFlag(ID, "fauna")) ?? (await Folder.create({ name: "Criaturas en juego", type: "Actor", color: "#3a1f1f", flags: { [ID]: { fauna: true } } }));
     let a = game.actors.find((x) => x.type === "creature" && x.system.kind === slug && x.system.game === g && x.folder?.id === folder.id);
     a ??= await Actor.create({ ...creatureData(g, slug), folder: folder.id });
-    const out = [], big = a.has("grande"), r = big ? 0.75 : 0.5;
+    const out = [], big = a.has("grande"), r = (B.base() / 2) * (big ? 1.5 : 1);
     for (let i = 0; i < n; i++) {
       const q = A.freeSpot(p, r, out), d = await a.getTokenDocument({ name: n > 1 ? `${a.name} ${i + 1}` : a.name, width: big ? 1.5 : 1, height: big ? 1.5 : 1, actorLink: false, flags: { [ID]: { summoner, summonerActor } } }), o = d.toObject();
       Object.assign(o, B.xyFor(o, q));
@@ -281,9 +282,9 @@ export async function rollInitiative() {
   await enter(p, p === 3 ? 0 : i);
 }
 /** Empieza la partida con las bandas indicadas sobre la escena actual. */
-export async function start(bands, { scenario: sc = "", unwanted: un = false } = {}) {
+export async function start(bands, { scenario: sc = "", unwanted: un = false, mission = "" } = {}) {
   const g = bands[0].system.game;
-  await setMatch({ ...EMPTY, active: true, game: g, scene: canvas.scene.id, bands: bands.map((b) => b.id), order: [], scenario: sc, unwanted: un });
+  await setMatch({ ...EMPTY, active: true, game: g, scene: canvas.scene.id, bands: bands.map((b) => b.id), order: [], scenario: sc, unwanted: un, mission });
   for (const b of bands) await b.update({ "system.tally": Object.fromEntries(Object.keys(b.system.tally ?? {}).map((k) => [k, 0])), "system.secured": [], "system.bonus": [], "system.stage": 0 });
   const s = scenario();
   await say({ g, title: s?.name ?? "Partida estándar", sub: `${bands.map((b) => b.name).join(" contra ")}`, img: icon("crossed-swords"), tone: "turn", body: s ? `<p>${esc(s.setup)}</p><ul>${s.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : "<p>Recuperad los contadores y salid con vida.</p>" });
@@ -324,7 +325,9 @@ export async function stop() {
   }
   const tokens = canvas.scene.tokens.filter((t) => ["creature", "loot"].includes(t.actor?.type) && !(t.actorLink && t.actor?.system.band));
   if (tokens.length) await canvas.scene.deleteEmbeddedDocuments("Token", tokens.map((t) => t.id));
+  const mission = m.mission;
   await setMatch({ ...EMPTY });
+  if (mission) Hooks.callAll("frostgraveMissionEnd", mission, m.bands);
   await say({ g, title: "Fin de la partida", img: icon("checkered-flag"), tone: "turn", body: `<table class="fg-table"><tr><th>${GAMES[g].band}</th><th>${GAMES[g].loot}</th></tr>${m.bands.map((id) => `<tr><td>${esc(bandOf(id)?.name)}</td><td>${bandOf(id)?.system.secured.length ?? 0}</td></tr>`).join("")}</table><p>Abrid la hoja de la ${GAMES[g].band.toLowerCase()} para resolver heridas, experiencia y ${GAMES[g].loot.toLowerCase()}.</p>` });
 }
 
@@ -341,6 +344,7 @@ async function spawnAt(e, ctx, g) {
   if (Array.isArray(e.at)) { const used = get().counts[key] ?? [], free = e.at.map((_, i) => i).filter((i) => !e.unique || !used.includes(i)); if (!free.length) return; const i = free[Math.floor(Math.random() * free.length)]; p = local(e.at[i]); if (e.unique) await setMatch({ counts: { ...get().counts, [key]: [...used, i] } }); }
   else if (typeof e.at === "number") { const o = ctx.at ?? B.center(); p = G.polar(o, Math.random() * 360, e.at + 0.5); }
   else if (e.at === "tesoro") { const l = [...B.loots().map(B.posOf), ...(g === "fg2" ? B.figures().filter((t) => t.actor.system.state.loot.length).map(B.posOf) : [])]; const q = l[Math.floor(Math.random() * l.length)] ?? B.center(); p = G.polar(q, Math.random() * 360, 1.3); }
+  else if (e.at === "centro") p = A.freeSpot(B.center(), 0.7);
   else if (e.at === "esquina") p = [{ x: T.x0 + 1, y: T.y0 + 1 }, { x: T.x1 - 1, y: T.y0 + 1 }, { x: T.x1 - 1, y: T.y1 - 1 }, { x: T.x0 + 1, y: T.y1 - 1 }][Math.floor(Math.random() * 4)];
   else if (e.at === "lateral") p = Math.random() < 0.5 ? { x: T.x0 + 1, y: B.center().y } : { x: T.x1 - 1, y: B.center().y };
   else p = A.edgePoint("sg");
@@ -372,12 +376,14 @@ export async function runEvents(when, ctx = {}) {
     if (e.die) { const r = await d20(g); await say({ g, title: s.name, rolls: [r], img: icon("mine-wagon"), body: `${face(r.fgDie)}<p>${esc(e.text)}</p><p>Avance de ${r.fgDie}″: ${r.fgDie % 2 ? "constructo pequeño" : "tesoro"}.</p>` }); continue; }
     if (e.spawn) { await say({ g, title: s.name, img: icon("dice-twenty-faces-twenty"), body: `<p>${esc(e.text)}</p>` }); await fire(); continue; }
     await say({ g, title: s.name, sub: "Suceso del escenario", img: icon("scroll-unfurled"), body: `<p>${esc(e.text)}</p>` });
+    if (e.once) await setMatch({ fired: [...get().fired, i] });
   }
 }
 /** Sucesos que se lanzan a mano (cabañas, cajas…). */
 export async function manualEvent() {
   const s = scenario(), e = s?.events?.find((x) => x.when === "manual"), g = get().game;
   if (!e) return warn("Este escenario no tiene tablas manuales.");
+  if (!e.table) return remote("event", "manual", {});
   const t = canvas.tokens.controlled[0]?.document, r = await d20(g), row = R.tier(e.table, r.fgDie), v = row?.[2];
   await say({ g, title: s.name, img: icon("dice-twenty-faces-twenty"), rolls: [r], body: `${face(r.fgDie)}<p>${esc(e.text)}</p><p><b>${v ? esc(CREATURE(g, v)?.name ?? v) : "Nada"}</b></p>` });
   if (!v) return;
@@ -399,6 +405,9 @@ export const DO = {
   scope: async (t, d) => { const m = get(); await patch({ scope: m.scope.includes(d.id) ? m.scope.filter((x) => x !== d.id) : [...m.scope, d.id] }); },
   bell: async () => { if (game.user.isGM) await setMatch({ bellOff: !get().bellOff }); },
   focus: async (t, d) => { const x = tk(d.id); if (!x) return; canvas.animatePan({ x: x.object.center.x, y: x.object.center.y, duration: 250 }); if (x.isOwner) x.object.control({ releaseOthers: true }); },
+  orders: () => runOrders(), order1: (t) => runOrder(t),
+  allOrder: async (t, d) => { const l = squad(d.id).filter((x) => x.actor.isOwner && !x.actor.system.role), k = await pick("Misma orden para todos los soldados", Object.entries(ORDERS).map(([value, [label, ic, hint]]) => ({ value: value || "-", label, img: icon(ic), hint })), { g: get().game }); if (k) for (const x of l) await setOrder(x.actor, k === "-" ? "" : k); },
+  fold: () => game.settings.set(ID, "squad", !setting("squad")),
   activate: (t) => activate(t), finish: (t) => finish(t),
   ai: async (t) => { const { runOne } = await import("./ai.mjs"); await runOne(t); },
   move: (t) => A.moveAction(t), run: (t) => A.moveAction(t, { kind: "correr" }), jump: (t) => A.moveAction(t, { kind: "salto" }),
@@ -413,32 +422,46 @@ async function run(key, data) {
   if (running) return;
   running = true;
   const t = selected();
-  try { await DO[key]?.(t, data); if (t && !["activate", "finish", "group", "focus", "sheet"].includes(key)) await autoFinish(t); } catch (e) { console.error("Frostgrave |", e); ui.notifications.error("Algo ha fallado. Revisa la consola (F12)."); } finally { running = false; draw(); }
+  try { await DO[key]?.(t, data); if (t && !["activate", "finish", "group", "focus", "sheet", "orders", "order1", "allOrder", "fold"].includes(key)) await autoFinish(t); } catch (e) { console.error("Frostgrave |", e); ui.notifications.error("Algo ha fallado. Revisa la consola (F12)."); } finally { running = false; draw(); }
 }
 export const action = run;
 const B_ = (k, label, ic, o = {}) => `<button type="button" data-do="${k}" ${o.id ? `data-id="${o.id}"` : ""} class="${o.cls ?? ""}" ${o.off ? "disabled" : ""} title="${esc(o.tip ?? label)}"><img src="${icon(ic)}" alt=""><span>${esc(label)}</span></button>`;
+const set = (e, html) => { if (e._html !== html) { e._html = html; e.innerHTML = html; } };
+const squad = (side) => B.figures().filter((t) => t.actor.side === side).sort((a, b) => (LEAD.indexOf(a.actor.system.role) + 1 || 9) - (LEAD.indexOf(b.actor.system.role) + 1 || 9) || nm(a).localeCompare(nm(b)));
+/** Panel de la banda: quién queda por actuar, cómo está y qué orden tiene. */
+function drawSquad(m, here, g) {
+  const box = el("fg-squad"), now = nowBand(), mineIds = m.bands.filter((id) => squad(id).some((t) => t.actor.isOwner)), side = !here ? "" : game.user.isGM && now ? now : mineIds.includes(now) ? now : mineIds[0], b = bandOf(side);
+  box.className = `${theme(g)} ${b ? "" : "off"}`;
+  if (!b) return set(box, "");
+  box.style.setProperty("--band", b.system.color);
+  const open = setting("squad"), list = squad(side), ok = new Set(m.phase >= 0 && m.phase < 3 && side === now ? (m.phase < 2 ? m.eligible.map(tk).filter((t) => t && fresh(t)) : eligibleFor(side, m.phase)).map((t) => t.id) : []), left = list.filter((t) => fresh(t)).length, any = list.some((t) => ok.has(t.id) && orderOf(t.actor));
+  set(box, `<header><button type="button" data-do="fold" aria-expanded="${open}" title="${open ? "Plegar" : "Desplegar"}"><b>${esc(b.name)}</b><span>${m.turn && m.phase >= 0 ? `${left} de ${list.length} por actuar` : `${list.length} en mesa`}</span></button></header>${open ? `<ul>${list.map((t) => { const s = t.actor.system, hp = Math.max(0, s.health.value / s.health.max), o = orderOf(t.actor), st = m.current === t.id ? "Activa" : s.act.turn === m.turn && s.act.done ? "Hecho" : ok.has(t.id) ? "Lista" : ""; return `<li class="${m.current === t.id ? "cur" : ""} ${st === "Hecho" ? "done" : ""} ${ok.has(t.id) ? "ok" : ""}"><button type="button" data-do="focus" data-id="${t.id}" title="Ir a ${esc(nm(t))}"><img src="${esc(t.texture.src)}" alt=""><span><b>${esc(nm(t))}</b><i class="hp" style="--v:${Math.round(hp * 100)}%" data-l="${hp > 0.6 ? 3 : hp > 0.3 ? 2 : 1}"></i></span><em>${s.health.value}</em></button>${s.role ? `<small>${st || (s.state.loot.length ? "Con tesoro" : "")}</small>` : `<select data-order="${t.id}" aria-label="Orden de ${esc(nm(t))}" title="${esc(ORDERS[o][2])}" ${t.actor.isOwner ? "" : "disabled"}>${Object.entries(ORDERS).map(([k, [l]]) => `<option value="${k}" ${k === o ? "selected" : ""}>${l}</option>`).join("")}</select>`}</li>`; }).join("")}</ul><footer>${B_("allOrder", "Orden general", "conversation", { id: side })}${B_("orders", "Cumplir órdenes", "run", { cls: any ? "go" : "", off: !any, tip: any ? "Activa seguidas a las figuras listas que tengan orden" : "Nadie con orden puede activarse ahora" })}</footer>` : ""}`);
+}
 export const draw = foundry.utils.debounce(() => {
   if (!canvas?.ready || !game.ready) return;
   const m = get(), here = on(), top = el("fg-turn"), bar = el("fg-bar"), g = here ? m.game : setting("game"), L = GAMES[g];
   top.className = `${theme(g)} ${here ? "" : "off"}`;
   if (here) {
-    const b = bandOf(nowBand()), cur = tk(m.current), own = b?.isOwner || game.user.isGM;
+    const b = bandOf(nowBand()), cur = tk(m.current), own = game.user.isGM || squad(nowBand()).some((t) => t.actor.isOwner);
     const list = m.phase < 0 ? [] : m.phase === 3 ? eligibleFor("", 3) : m.phase < 2 ? m.eligible.map(tk).filter((t) => t && t.actor.isFigure) : B.figures().filter((t) => t.actor.side === nowBand() && !LEAD.includes(t.actor.system.role));
     const fast = (m.fast ?? []).map((f) => tk(f.id)).filter((t) => t && fresh(t));
     top.style.setProperty("--band", b?.system.color ?? "#b3261e");
-    top.innerHTML = `<div class="ft-head"><span class="ft-turn">${m.turn || "–"}</span><div class="ft-phases">${L.phases.map((p, i) => `<i class="${i === m.phase ? "on" : i < m.phase ? "done" : ""}">${p}</i>`).join("")}</div><b class="ft-band">${m.phase < 0 ? "Iniciativa" : m.phase === 3 ? "Criaturas" : esc(b?.name ?? "")}</b></div>
+    set(top, `<div class="ft-head"><span class="ft-turn">${m.turn || "–"}</span><div class="ft-phases">${L.phases.map((p, i) => `<i class="${i === m.phase ? "on" : i < m.phase ? "done" : ""}">${p}</i>`).join("")}</div><b class="ft-band">${m.phase < 0 ? "Iniciativa" : m.phase === 3 ? "Criaturas" : esc(b?.name ?? "")}</b></div>
       <div class="ft-list">${[...new Set([...list, ...fast])].map((t) => `<button type="button" data-do="focus" data-id="${t.id}" class="${t.id === m.current ? "cur" : ""} ${fresh(t) ? "" : t.actor.system.act.done ? "done" : ""}" title="${esc(nm(t))}"><img src="${esc(t.texture.src)}" alt="${esc(nm(t))}"><small>${t.actor.system.health.value}</small></button>`).join("")}</div>
       <div class="ft-acts">${m.phase < 0 ? (game.user.isGM ? B_("init", "Tirar iniciativa", "rolling-dices", { cls: "go" }) : "<em>Esperando la iniciativa</em>") + m.bands.map(bandOf).filter((x) => x?.isOwner && x.system.upgrades.includes("telescopio") && !x.system.last.scope).map((x) => B_("scope", `Telescopio${m.scope.includes(x.id) ? " ✓" : ""}`, "spyglass", { id: x.id, tip: `Telescopio celestial de ${x.name}` })).join("") : m.phase === 3 ? (game.user.isGM ? B_("creatures", "Mover todas", "paw-print", { cls: "go" }) + B_("creature", "Siguiente", "paw-front") + B_("end", "Terminar", "checkered-flag") : "<em>Actúan las criaturas</em>") : own ? (m.phase < 2 && !m.group.length && !cur ? B_("group", "En grupo", "three-friends", { tip: "Activación en grupo" }) : "") + B_("end", "Pasar", "checkered-flag", { cls: "go", tip: "Termina el turno de tu banda en esta fase" }) : `<em>Juega ${esc(b?.name ?? "")}</em>`}
-      ${scenario()?.events?.some((e) => e.when === "manual") ? B_("manual", "Tabla", "rolling-dices", { tip: "Tabla del escenario junto a la figura elegida" }) : ""}${m.scenario === "campana" && game.user.isGM ? B_("bell", m.bellOff ? "Campana callada" : "Callar campana", "ringing-bell") : ""}${game.user.isGM ? B_("table", "Mesa", "treasure-map") : ""}</div>`;
-  } else top.innerHTML = game.user.isGM ? `<div class="ft-acts">${B_("table", "Preparar mesa", "treasure-map")}</div>` : "";
+      ${scenario()?.events?.some((e) => e.when === "manual") ? B_("manual", scenario().custom ? "Suceso" : "Tabla", "rolling-dices", { tip: scenario().custom ? "Lanzar el suceso manual del escenario" : "Tabla del escenario junto a la figura elegida" }) : ""}${m.scenario === "campana" && game.user.isGM ? B_("bell", m.bellOff ? "Campana callada" : "Callar campana", "ringing-bell") : ""}${game.user.isGM ? B_("table", "Mesa", "treasure-map") : ""}</div>`);
+    B.setReady(m.phase < 3 ? [...list, ...fast].filter((t) => fresh(t) && t.actor.isOwner).map((t) => t.id) : [], m.phase >= 0 && m.phase < 2 ? lead(nowBand(), m.phase) : null);
+  } else { set(top, game.user.isGM ? `<div class="ft-acts">${B_("table", "Preparar mesa", "treasure-map")}</div>` : ""); B.setReady([]); }
+  drawSquad(m, here, g);
   const t = selected();
   bar.className = `${theme(t?.actor.system.game ?? g)} ${t ? "" : "off"}`;
   B.setActive(here ? m.current : null);
-  if (!t) return void (bar.innerHTML = "");
+  if (!t) return void set(bar, "");
   const a = t.actor, s = a.system, act = !here || (s.act.turn === m.turn && !s.act.done && (m.current === t.id || m.group.includes(t.id))), eng = B.engaged(t).length > 0, own = t.isOwner, near = A.lootNear(t).length > 0;
   bar.style.setProperty("--band", bandOf(a.side)?.system.color ?? "#b3261e");
   const st = [["M", s.eff.move], ["C", s.eff.fight], ["D", s.eff.shoot], ["A", s.eff.armour], ["V", s.eff.will]].map(([k, v], i) => `<i><small>${k}</small>${i === 0 || i === 3 ? v : v >= 0 ? `+${v}` : v}</i>`).join("");
   const can = here && !act && fresh(t) && own, btns = [];
+  if (own && here && !s.role && a.side && orderOf(a) && (can || act) && !canActivate(t)) btns.push(B_("order1", ORDERS[orderOf(a)][0], ORDERS[orderOf(a)][1], { tip: `Cumplir la orden: ${ORDERS[orderOf(a)][2]}` }));
   if (can) btns.push(B_("activate", "Activar", "power-button", { cls: "go", off: !!canActivate(t) && !game.user.isGM, tip: canActivate(t) ?? "Activar esta figura" }));
   if (own && act) {
     if (!eng) { btns.push(B_("move", "Mover", "walking-boot", { tip: `Mover (${R.moveAllowance(s.eff.move, here ? s.act.moves : 0)}″)` })); if (!here || s.act.left === s.act.total) btns.push(B_("run", "¡Corre!", "run", { tip: "3″ sin penalizaciones; termina la activación" })); }
@@ -455,10 +478,12 @@ export const draw = foundry.utils.debounce(() => {
     if (!a.side && game.user.isGM) btns.push(B_("ai", "Automática", "brain", { tip: "Que actúe según las reglas de criaturas" }));
     if (here) btns.push(B_("finish", "Acabar", "checked-shield", { cls: s.act.left < 1 ? "go" : "" }));
   } else if (own && !a.side && here && game.user.isGM && fresh(t)) btns.push(B_("ai", "Automática", "brain"));
-  bar.innerHTML = `<button type="button" class="fb-face" data-do="sheet" title="Abrir la hoja de ${esc(nm(t))}"><img src="${esc(a.img)}" alt=""><b>${s.health.value}<small>/${s.health.max}</small></b></button><div class="fb-main"><div class="fb-top"><strong>${esc(nm(t))}</strong><span class="fb-stats">${st}</span>${here && act ? `<span class="fb-pips" title="Acciones">${Array.from({ length: Math.max(s.act.total, 1) }, (_, i) => `<i class="${i < s.act.left ? "on" : ""}"></i>`).join("")}</span>` : ""}<span class="fb-tags">${[eng && "en combate", s.wounded && "herido", s.state.poisoned && "envenenado", s.state.stunned && "aturdido", s.state.loot.length && (s.game === "sg" ? "con botín" : "con tesoro"), s.state.banked && "acción guardada", s.state.fortune && "fortuna", ...a.effectsOf.map((e) => e.name)].filter(Boolean).map((x) => `<em>${esc(x)}</em>`).join("")}</span></div><div class="fb-btns">${btns.join("")}</div></div>`;
+  set(bar, `<button type="button" class="fb-face" data-do="sheet" title="Abrir la hoja de ${esc(nm(t))}"><img src="${esc(a.img)}" alt=""><b>${s.health.value}<small>/${s.health.max}</small></b></button><div class="fb-main"><div class="fb-top"><strong>${esc(nm(t))}</strong><span class="fb-stats">${st}</span>${here && act ? `<span class="fb-pips" title="Acciones">${Array.from({ length: Math.max(s.act.total, 1) }, (_, i) => `<i class="${i < s.act.left ? "on" : ""}"></i>`).join("")}</span>` : ""}<span class="fb-tags">${[eng && "en combate", s.wounded && "herido", s.state.poisoned && "envenenado", s.state.stunned && "aturdido", s.state.loot.length && (s.game === "sg" ? "con botín" : "con tesoro"), s.state.banked && "acción guardada", s.state.fortune && "fortuna", ...a.effectsOf.map((e) => e.name)].filter(Boolean).map((x) => `<em>${esc(x)}</em>`).join("")}</span></div><div class="fb-btns">${btns.join("")}</div></div>`);
 }, 70);
 export function hookHud() {
-  document.addEventListener("click", (e) => { const b = e.target.closest?.("#fg-turn [data-do], #fg-bar [data-do]"); if (b) { e.preventDefault(); run(b.dataset.do, b.dataset); } });
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("#fg-turn [data-do], #fg-bar [data-do], #fg-squad [data-do]"); if (b) { e.preventDefault(); run(b.dataset.do, b.dataset); } });
+  document.addEventListener("change", (e) => { const t = tk(e.target.dataset?.order); if (t) setOrder(t.actor, e.target.value); });
+  Hooks.on("canvasReady", () => { B.setReady.key = null; });
   for (const h of ["canvasReady", "controlToken", "updateToken", "createToken", "deleteToken", "updateActor", "createItem", "updateItem", "deleteItem", "createDrawing", "deleteDrawing", "updateDrawing"]) Hooks.on(h, () => draw());
 }
 export { encounterTable, delToken };
