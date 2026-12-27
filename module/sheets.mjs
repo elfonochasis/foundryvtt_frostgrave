@@ -1,0 +1,183 @@
+/** Hojas de figuras, bandas, contadores y objetos. */
+import { ID, GAMES, CAT, STAT, KINDS, icon, esc, sign, schoolName, traitName, catText, POWER, BASE, powerData } from "./config.mjs";
+import { Paint, act, img, opt } from "./app.mjs";
+import * as C from "./campaign.mjs";
+import * as B from "./board.mjs";
+import { castPower, useItem, describe } from "./cast.mjs";
+import * as A from "./actions.mjs";
+import * as M from "./match.mjs";
+import { confirm, say, pick, warn, number, setting, ask } from "./ui.mjs";
+import { CreatorApp } from "./creator.mjs";
+const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
+
+const itemOf = (s, t) => s.document.items.get(t.closest("[data-item-id]")?.dataset.itemId);
+const tokenFor = (d) => (canvas.ready ? B.tokenOf(d) : null) ?? warn("Coloca la figura en la mesa.");
+const pip = (v, n) => Array.from({ length: Math.min(12, n) }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("");
+class FGSheet extends Paint(ActorSheetV2) {
+  static DEFAULT_OPTIONS = {
+    classes: ["fg-sheet"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false },
+    actions: {
+      fgTab: function (e, t) { this.tab = t.dataset.tab; this.render(); },
+      portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation, d = this.document; new FP({ type: "image", current: d.img, callback: (p) => d.update({ img: p, "prototypeToken.texture.src": p }) }).render(true); },
+      edit: function (e, t) { itemOf(this, t)?.sheet.render(true); },
+      del: async function (e, t) { const i = itemOf(this, t); if (i && (await confirm("Quitar", `¿Quitar ${esc(i.name)}?`, { g: this.gameKey }))) await i.delete(); },
+      tell: function (e, t) { const i = itemOf(this, t); if (i) say({ actor: this.document, title: i.name, img: i.img, body: `<p>${esc(i.system.desc)}</p>` }); },
+      open: function (e, t) { game.actors.get(t.dataset.id)?.sheet.render(true); },
+    },
+  };
+  get title() { return this.document.name; }
+}
+
+/* ═════════ Figura ═════════ */
+export class FigureSheet extends FGSheet {
+  static DEFAULT_OPTIONS = {
+    classes: ["fg-figure"], position: { width: 620, height: 760 },
+    actions: {
+      hp: function (e, t) { const h = this.document.system.health; return this.document.update({ "system.health.value": Math.max(0, Math.min(h.max, h.value + Number(t.dataset.v))) }); },
+      flag: function (e, t) { const k = t.dataset.k; return this.document.update({ [`system.state.${k}`]: !this.document.system.state[k] }); },
+      stat: async function (e, t) {
+        const a = this.document, k = t.dataset.k, r = await ask(`Tirada de ${STAT[k][1]}`, `<div class="fg-fields"><label>Número objetivo <input type="number" name="tn" value="14"></label><label>Modificador <input type="number" name="m" value="0"></label></div>`, { g: a.system.game, buttons: [["ok", "Tirar"], ["no", "Cancelar"]] });
+        if (r?.action !== "ok") return;
+        const x = await A.statRoll(a, k, r.tn, { parts: [["Modificador", r.m]] });
+        await say({ actor: a, title: `${STAT[k][1]}: ${x.ok ? "superada" : "fallada"}`, img: icon("dice-twenty-faces-twenty"), body: x.html, rolls: x.rolls });
+      },
+      cast: async function (e, t) { const p = itemOf(this, t), k = tokenFor(this.document); if (!p || !k) return; await castPower(k, p); await M.autoFinish(k); },
+      use: async function (e, t) { const i = itemOf(this, t), k = tokenFor(this.document); if (!i || !k) return; await useItem(k, i); await M.autoFinish(k); },
+      main: async function (e, t) { const i = itemOf(this, t); await this.document.updateEmbeddedDocuments("Item", this.document.items.filter((x) => x.type === "gear" && x.system.weapon?.melee).map((x) => ({ _id: x.id, "system.main": x.id === i.id }))); },
+      armory: function () { return C.armory(this.document); },
+      stash: function (e, t) { const i = itemOf(this, t), b = this.document.band; return b ? C.stash(b, i) : warn("No pertenece a ninguna banda."); },
+      focusToken: function () { const t = tokenFor(this.document); if (t) { t.object.control({ releaseOthers: true }); canvas.animatePan(t.object.center); } },
+      uses: function (e, t) { const i = itemOf(this, t), v = i.system.uses.value + Number(t.dataset.v); return i.update({ "system.uses.value": Math.max(0, Math.min(i.system.uses.max, v)) }); },
+    },
+  };
+  html() {
+    const a = this.document, s = a.system, g = s.game, G = GAMES[g], own = this.isEditable, lead = !!s.role, tab = this.tab ?? (a.type === "caster" ? "poderes" : "equipo");
+    const base = (k) => s.base[k], eff = (k) => (k === "health" ? s.health.max : s.eff[k]);
+    const fmt = (k, v) => (["fight", "shoot", "will"].includes(k) ? sign(v) : v);
+    const band = a.band, items = a.items.filter((i) => i.type === "gear").sort((x, y) => y.system.standard - x.system.standard || x.name.localeCompare(y.name)), traits = a.items.filter((i) => i.type === "trait"), inj = a.items.filter((i) => i.type === "injury"), fx = a.effectsOf;
+    const sub = lead ? `${G[s.role === "lider" ? "leader" : "second"]} · ${schoolName(g, s.school)}${g === "sg" || s.role === "lider" ? ` · nivel ${s.level}` : ""}` : a.type === "creature" ? `${s.family || "Criatura"}${band ? ` · ${band.name}` : ""}` : `${CAT[g].soldiers.find((x) => x.slug === s.kind)?.name ?? "Soldado"}${s.specialist ? " · especialista" : ""}${s.robot ? " · robot" : ""}${s.illusion ? " · ilusorio" : ""}`;
+    const chips = [["poisoned", g === "sg" ? "Intoxicado" : "Envenenado", "poison-bottle"], ...(g === "sg" ? [["stunned", "Aturdido", "knocked-out-stars"]] : []), ["hurt", "Herido", "bleeding-wound"], ...(lead && g !== "sg" ? [["banked", "Acción guardada", "hourglass"]] : []), ...(lead && g === "sg" ? [["fortune", "Fortuna", "clover"]] : []), ["out", "Fuera de combate", "death-skull"]];
+    const gear = (i) => { const q = i.system, w = q.weapon ?? {}, bits = [w.melee || w.ranged ? `daño ${sign((w.dmg ?? 0) + (q.bonus.dmg ?? 0))}` : "", w.range ? `alcance ${w.range}″` : "", q.bonus.fight ? `${sign(q.bonus.fight)} Combate` : "", q.bonus.shoot ? `${sign(q.bonus.shoot)} Disparo` : "", q.jammed ? "encasquillada" : "", !q.loaded ? "descargada" : "", q.broken ? "inservible" : "", !q.equipped ? "sustituida" : ""].filter(Boolean); return `<li class="fg-item ${q.magic ? "magic" : ""} ${q.broken || !q.equipped ? "off" : ""}" data-item-id="${i.id}"><img src="${esc(i.img)}" alt=""><div><b data-action="tell" title="Contar en el chat">${esc(i.name)}</b><small>${esc(bits.join(" · ") || q.desc)}</small></div>${q.uses.max ? `<span class="fg-pips" title="Usos">${pip(q.uses.value, q.uses.max)}</span>` : ""}${own ? `<span class="fg-tools">${w.melee && a.items.filter((x) => x.system.weapon?.melee).length > 1 ? act("main", "", { ic: "crossed-swords", tip: "Arma principal", cls: s.weapon?.id === i.id ? "on" : "" }) : ""}${(Object.keys(q.props.auto ?? {}).length && !q.props.pre) || q.kind === "pergamino" ? act("use", "", { ic: "swap-bag", tip: "Usar" }) : ""}${!q.standard && band ? act("stash", "", { ic: "open-treasure-chest", tip: `Guardar en ${G.stash.toLowerCase()}` }) : ""}${act("edit", "", { ic: "quill-ink", tip: "Ver detalles" })}${!band && !q.standard ? act("del", "", { ic: "trash-can", tip: "Quitar" }) : ""}</span>` : ""}</li>`; };
+    const tabs = [...(a.type === "caster" ? [["poderes", G.powers]] : []), ["equipo", "Equipo"], ["estado", "Estado"], ["notas", "Notas"]];
+    return `<header class="fg-head" style="--band:${band?.system.color ?? "var(--accent)"}">
+      <button type="button" class="fg-portrait" data-action="portrait" title="Cambiar imagen"><img src="${esc(a.img)}" alt=""></button>
+      <div class="fg-id"><input type="text" name="name" value="${esc(a.name)}" class="fg-name"><p>${esc(sub)}</p>${band ? `<button type="button" class="fg-link" data-action="open" data-id="${band.id}">${esc(band.name)}</button>` : ""}
+      <div class="fg-hp"><button type="button" data-action="hp" data-v="-1" title="Quitar 1">−</button><div class="fg-bar" style="--v:${Math.max(0, Math.min(100, (100 * s.health.value) / s.health.max))}%"><b><input type="number" name="system.health.value" value="${s.health.value}"> / ${s.health.max}</b><small>${STAT.health[1]}</small></div><button type="button" data-action="hp" data-v="1" title="Sumar 1">+</button></div></div>
+      ${act("focusToken", "", { ic: "targeting", tip: "Ir a la figura en la mesa" })}</header>
+    <div class="fg-statline">${Object.entries(STAT).map(([k, [l, n]]) => `<button type="button" data-action="stat" data-k="${k}" title="Tirada de ${n}"><small>${n}</small><b>${fmt(k, base(k))}${eff(k) !== base(k) ? `<em>/${fmt(k, Math.round(eff(k) * 10) / 10)}</em>` : ""}</b><i>${l}</i></button>`).join("")}</div>
+    ${s.wounded || s.unarmed || s.loaded ? `<p class="fg-alert">${[s.wounded && "Herido: una acción y −2 a todas las tiradas", s.unarmed && "Desarmado: −2 a Combate y −2 al daño", s.loaded && `Cargado: Movimiento a la mitad`].filter(Boolean).join(" · ")}</p>` : ""}
+    <nav class="fg-tabs">${tabs.map(([k, l]) => `<button type="button" data-action="fgTab" data-tab="${k}" class="${k === tab ? "on" : ""}">${esc(l)}</button>`).join("")}</nav>
+    <div class="fg-scroll" data-scroll="${tab}">
+    ${tab === "poderes" ? `<ul class="fg-powers">${a.powers.map((p) => { const q = p.system, field = /[LTPE]/.test(q.cats); return `<li data-item-id="${p.id}" class="${q.forgotten ? "off" : ""}"><button type="button" data-action="${field ? "cast" : "tell"}" class="fg-cn" title="${field ? G.cast : "Se usa fuera de la partida"}"><b>${q.cn}</b><small>${field ? G.cast : "fuera"}</small></button><div><b data-action="tell">${esc(p.name)}</b><small>${esc([g === "sg" ? `tensión ${q.strain}` : schoolName(g, q.school), catText(q.cats)].join(" · "))}</small><p>${esc(q.desc)}</p></div>${own ? `<span class="fg-tools">${act("edit", "", { ic: "quill-ink", tip: "Ver detalles" })}</span>` : ""}</li>`; }).join("") || `<li class="empty">Arrastra aquí ${G.powers.toLowerCase()} desde el compendio.</li>`}</ul>` : ""}
+    ${tab === "equipo" ? `<h3>Equipo ${s.slots ? `<small>${s.slotsUsed} de ${s.slots} huecos</small>` : ""}</h3><ul class="fg-items">${items.map(gear).join("") || `<li class="empty">${s.slots ? "No lleva nada." : "Lucha con lo que le dio la naturaleza."}</li>`}</ul>${a.type === "caster" && own ? act("armory", "Equipo general", { ic: "sword-smithing" }) : ""}${s.state.loot.length ? `<h3>${G.loot}</h3><p>${s.state.loot.map((l) => esc(l.name)).join(", ")}</p>` : ""}` : ""}
+    ${tab === "estado" ? `<h3>Estados</h3><div class="fg-row wrap">${chips.map(([k, l, ic]) => act("flag", l, { ic, data: { k }, cls: s.state[k] ? "on" : "", off: !own })).join("")}</div>
+      ${traits.length || s.robot ? `<h3>Rasgos</h3><ul class="fg-list">${traits.map((t) => `<li data-item-id="${t.id}"><b>${esc(t.name)}</b> ${esc(t.system.desc)}</li>`).join("")}${s.robot && !traits.some((t) => t.system.slug === "robot") ? `<li><b>${esc(traitName("sg", "robot"))}</b> ${esc(CAT.sg.traits.robot[1])}</li>` : ""}</ul>` : ""}
+      <h3>Efectos activos</h3><ul class="fg-list">${fx.map((e) => `<li data-item-id="${e.id}"><img src="${esc(e.img)}" alt=""><b>${esc(e.name)}</b> ${esc(e.system.desc || describe(e.system.mods, e.system.data))}${own ? act("del", "", { ic: "trash-can", tip: "Quitar el efecto" }) : ""}</li>`).join("") || "<li class='empty'>Ninguno.</li>"}</ul>
+      ${inj.length ? `<h3>Lesiones permanentes</h3><ul class="fg-list">${inj.map((i) => `<li data-item-id="${i.id}"><b>${esc(i.name)}</b> ${esc(i.system.desc)}${own ? act("del", "", { ic: "trash-can", tip: "Quitar" }) : ""}</li>`).join("")}</ul>` : ""}` : ""}
+    ${tab === "notas" ? `<textarea name="system.notes" class="fg-notes" placeholder="Historia, manías, deudas pendientes…">${esc(s.notes)}</textarea><details><summary>Perfil base</summary><div class="fg-fields six">${Object.entries(STAT).map(([k, [, n]]) => `<label>${n} <input type="number" name="system.base.${k}" value="${s.base[k]}"></label>`).join("")}</div>${lead ? `<div class="fg-fields"><label>Nivel <input type="number" name="system.level" value="${s.level}"></label></div>` : ""}</details>` : ""}
+    </div>`;
+  }
+}
+
+/* ═════════ Banda ═════════ */
+export class BandSheet extends FGSheet {
+  static DEFAULT_OPTIONS = {
+    classes: ["fg-bandsheet"], position: { width: 720, height: 820 },
+    actions: {
+      hire: function () { return C.hire(this.document); },
+      second: function () { return C.hireSecond(this.document); },
+      promote: function () { return C.promote(this.document); },
+      dismiss: function (e, t) { return C.dismiss(this.document, game.actors.get(t.dataset.id)); },
+      reserve: function (e, t) { const m = game.actors.get(t.dataset.id); return m.update({ "system.camp.fate": m.system.camp.fate === "reserva" ? "" : "reserva" }); },
+      prepare: function () { return C.prepare(this.document); },
+      outcast: function (e, t) { const a = game.actors.get(t.dataset.id); return C.outCast(this.document, a, a.items.get(t.dataset.p), t.dataset.w); },
+      survive: function (e, t) { return C.survival(this.document, game.actors.get(t.dataset.id)); },
+      claim: function () { return C.claimXP(this.document); },
+      level: function () { return C.levelUp(this.document); },
+      treasure: function (e, t) { return C.rollTreasure(this.document, Number(t.dataset.n)); },
+      baseroll: function () { return C.baseRoll(this.document); },
+      closegame: function () { return C.closeGame(this.document); },
+      opengame: function () { return this.document.update({ "system.stage": 1 }); },
+      addloot: async function () { const b = this.document, g = b.system.game, k = await pick("Contador asegurado", g === "sg" ? [{ value: ["fisico", "Botín físico"], label: "Botín físico" }, { value: ["datos", "Botín de datos"], label: "Botín de datos" }] : [{ value: ["tesoro", "Tesoro"], label: "Tesoro" }, ...(g === "fg2" ? [{ value: ["central", "Tesoro central"], label: "Tesoro central" }] : [])], { g }); if (k) await b.update({ "system.secured": [...b.system.secured, { kind: k[0], name: k[1], special: "" }] }); },
+      tally: function (e, t) { const b = this.document, k = t.dataset.k; return b.update({ [`system.tally.${k}`]: Math.max(0, (b.system.tally[k] ?? 0) + Number(t.dataset.v)) }); },
+      bonus: async function () {
+        const b = this.document, g = b.system.game, s = await pick("Escenario jugado", CAT[g].scenarios.filter((x) => x.xp.length).map((x) => ({ value: x, label: x.name })), { g });
+        const r = s && (await pick(s.name, s.xp.map((x) => ({ value: x, label: `+${x[0]} · ${x[1]}` })), { g }));
+        if (!r) return;
+        const n = r[2] ? await number("¿Cuántas veces?", { g, min: 1, max: Math.min(12, r[2]), value: 1 }) : 1;
+        if (n) await b.update({ "system.bonus": [...b.system.bonus, { label: `${r[1]}${n > 1 ? ` ×${n}` : ""}`, xp: r[0] * n }] });
+      },
+      unbonus: function (e, t) { return this.document.update({ "system.bonus": this.document.system.bonus.filter((_, i) => i !== Number(t.dataset.n)) }); },
+      buy: function () { return C.buy(this.document); },
+      sell: function (e, t) { return C.sell(this.document, itemOf(this, t)); },
+      give: function (e, t) { return C.giveDialog(this.document, itemOf(this, t)); },
+      usevault: function (e, t) { return C.useVault(this.document, itemOf(this, t)); },
+      upgrade: function (e, t) { return C.buyUpgrade(this.document, t.dataset.k); },
+      base: function (e, t) { return C.setBase(this.document, t.dataset.k); },
+      gold: async function () { const b = this.document, r = await ask("Ajustar la caja", `<div class="fg-fields"><label>Sumar o restar <input type="number" name="n" value="0" step="5"></label><label>Motivo <input type="text" name="w" placeholder="Venta de la lámpara, soborno…"></label></div>`, { g: b.system.game, buttons: [["ok", "Aplicar"], ["no", "Cancelar"]] }); if (r?.action === "ok" && r.n) { await b.update({ "system.gold": Math.max(0, b.system.gold + r.n) }); await say({ actor: b, title: `${sign(r.n)} ${GAMES[b.system.game].cur}`, body: `<p>${esc(r.w || "Ajuste de caja")}</p>`, img: icon("two-coins") }); } },
+      all: async function () { for (const m of this.document.members.filter((x) => x.system.state.out && !x.system.camp.fate && !x.system.temp)) await C.survival(this.document, m); },
+    },
+  };
+  html() {
+    const b = this.document, s = b.system, g = s.game, G = GAMES[g], own = this.isEditable, tab = this.tab ?? (s.stage ? "tras" : "banda"), mem = b.members, h = C.headcount(b);
+    const tabs = [["banda", G.band], ["antes", "Antes"], ["tras", "Después"], ["boveda", G.stash.split(" ")[0]], ["base", G.home], ["notas", "Notas"]], lead = b.leader;
+    const outs = (w) => mem.filter((m) => m.system.role && m.system.camp.fate !== "muerto").flatMap((m) => m.powers.filter((p) => p.system.cats.includes(w) && !(POWER(g, p.system.slug)?.auto?.leaderOnly && m.system.role !== "lider")).map((p) => ({ m, p, done: (s.last.cast ?? []).includes(`${m.id}-${p.system.slug}-${w}`) })));
+    const castRow = (w) => outs(w).map(({ m, p, done }) => `<li><img src="${esc(m.img)}" alt=""><div><b>${esc(p.name)}</b><small>${esc(m.name)} · ${G.cn.toLowerCase()} ${p.system.cn}</small><small>${esc(p.system.desc)}</small></div>${act("outcast", done ? "Intentado" : G.cast, { data: { id: m.id, p: p.id, w }, off: done || !own })}</li>`).join("") || `<li class="empty">Nadie conoce ${G.powers.toLowerCase()} para este momento.</li>`;
+    const body = { banda: () => `<div class="fg-row"><p>${h.n} de ${h.max} soldados${h.specMax < 90 ? ` · ${h.spec} de ${h.specMax} especialistas` : ""}</p>${own ? act("hire", "Reclutar", { ic: "three-friends" }) : ""}${own && !b.second ? act("second", `Contratar ${G.second.toLowerCase()}`, { ic: "hooded-figure" }) : ""}${own && !lead && b.second ? act("promote", `Ascender ${G.second.toLowerCase()}`, { ic: "laurel-crown", cls: "go" }) : ""}</div>
+      <ul class="fg-members">${mem.map((m) => { const q = m.system, st = q.camp.fate === "muerto" ? "Muerto" : q.camp.miss ? "Convaleciente: se pierde la próxima" : q.camp.half ? "Empezará a media Salud" : q.camp.fate === "reserva" ? "En reserva" : q.state.out ? "Fuera de combate" : q.temp ? "Temporal" : ""; return `<li class="${q.role ? "lead" : ""} ${st && !q.temp ? "off" : ""}"><button type="button" data-action="open" data-id="${m.id}" title="Abrir la hoja"><img src="${esc(m.img)}" alt=""></button><div><b>${esc(m.name)}${q.specialist ? " ★" : ""}</b><small>${C.statLine({ ...q.eff, health: q.health.max })}</small><small>${esc(m.items.filter((i) => i.type === "gear" && i.system.equipped).map((i) => i.name).join(", "))}</small>${st ? `<em>${st}</em>` : ""}</div><span class="fg-mini"><b>${q.health.value}</b>/${q.health.max}</span>${own && !q.role ? `<span class="fg-tools">${act("reserve", "", { ic: "camping-tent", tip: "Dejar en reserva o recuperar", data: { id: m.id }, cls: q.camp.fate === "reserva" ? "on" : "" })}${act("dismiss", "", { ic: "exit-door", tip: "Despedir", data: { id: m.id } })}</span>` : own && q.role === "segundo" ? `<span class="fg-tools">${act("dismiss", "", { ic: "exit-door", tip: "Despedir", data: { id: m.id } })}</span>` : ""}</li>`; }).join("") || `<li class="empty">Sin miembros. Usa el creador o recluta soldados.</li>`}</ul>`,
+      antes: () => `<ol class="fg-steps"><li><h3>Preparar</h3><p>Restablece Salud, usos y efectos, y cobra tratamientos${g === "sg" ? " y mantenimiento de armaduras" : ""}.</p>${act("prepare", s.last.prep ? "Preparar de nuevo" : "Preparar", { ic: "checked-shield", cls: s.last.prep ? "" : "go", off: !own || !!s.stage })}</li><li><h3>${G.powers} previos</h3><ul class="fg-casts">${castRow("B")}</ul></li><li><h3>Objetos previos</h3><p>Desde ${G.stash.toLowerCase()}, con el botón de usar.</p></li></ol>`,
+      tras: () => { const x = C.xpTotal(b), fallen = mem.filter((m) => m.system.state.out && !m.system.camp.fate && !m.system.temp), lvl = Math.floor(s.xp / 100); return s.stage ? `<ol class="fg-steps">
+        <li><h3>Heridas y muertes</h3>${fallen.length ? `<ul class="fg-casts">${fallen.map((m) => `<li><img src="${esc(m.img)}" alt=""><div><b>${esc(m.name)}</b><small>Fuera de combate</small></div>${act("survive", "Tirar", { data: { id: m.id }, ic: "dice-twenty-faces-twenty", off: !own })}</li>`).join("")}</ul>${fallen.length > 1 ? act("all", "Tirar por todos", { off: !own }) : ""}` : "<p>Nadie pendiente.</p>"}</li>
+        <li><h3>${G.powers} posteriores</h3><ul class="fg-casts">${castRow("A")}</ul></li>
+        <li><h3>Experiencia</h3><table class="fg-table">${x.rows.map((r) => `<tr><td>${esc(r.l)}</td><td class="n"><button type="button" data-action="tally" data-k="${r.k}" data-v="-1" title="Restar" ${s.last.xp ? "disabled" : ""}>−</button> ${r.n} <button type="button" data-action="tally" data-k="${r.k}" data-v="1" title="Sumar" ${s.last.xp ? "disabled" : ""}>+</button></td><td class="n">${r.sum}</td></tr>`).join("")}${x.extras.map((e, i) => `<tr><td>${esc(e.label)}</td><td class="n"><button type="button" data-action="unbonus" data-n="${i}" title="Quitar">✕</button></td><td class="n">${e.xp}</td></tr>`).join("")}<tr class="sum"><td>Total${x.cap ? ` (máximo ${x.cap})` : ""}</td><td></td><td class="n">${x.total}</td></tr></table><div class="fg-row">${act("bonus", "Experiencia del escenario", { ic: "treasure-map", off: !own || !!s.last.xp })}${act("claim", s.last.xp ? "Cobrada" : "Cobrar", { cls: s.last.xp ? "" : "go", off: !own || !!s.last.xp })}</div>
+        <p>Experiencia: <b>${s.xp}</b>${lvl ? ` · ${lvl} nivel${lvl > 1 ? "es" : ""} por gastar` : ""}</p>${act("level", "Subir de nivel", { ic: "laurel-crown", off: !own || lvl < 1 })}</li>
+        <li><h3>${G.loot}</h3><ul class="fg-casts">${s.secured.map((l, i) => `<li class="${l.done ? "off" : ""}"><img src="${`systems/${ID}/assets/tokens/loot-${l.kind}.svg`}" alt=""><div><b>${esc(l.name)}</b><small>${l.done ? esc((l.got ?? []).join(", ")) : "Sin abrir"}</small></div>${l.done ? "" : act("treasure", "Abrir", { data: { n: i }, ic: "open-treasure-chest", cls: "go", off: !own })}</li>`).join("") || "<li class='empty'>No se aseguró nada.</li>"}</ul>${own ? act("addloot", "Añadir contador", { ic: "swap-bag" }) : ""}${BASE(g, s.base)?.fx.after && s.base !== "laboratorio" ? act("baseroll", s.last.base ? "Base resuelta" : `Tirada: ${BASE(g, s.base).name}`, { ic: "tavern-sign", off: !own || !!s.last.base }) : ""}</li>
+        <li><h3>Cerrar</h3><p>Compra, vende y recluta cuanto quieras. Al cerrar se marchan los temporales y se entierra a los muertos.</p>${act("closegame", "Cerrar la partida", { cls: "go", ic: "checkered-flag", off: !own })}</li></ol>` : `<p>No hay ninguna partida pendiente de resolver.</p>${own ? act("opengame", "Abrir la secuencia a mano", { ic: "scroll-unfurled" }) : ""}`; },
+      boveda: () => { const it = b.items.filter((i) => i.type === "gear").sort((x, y) => x.system.kind.localeCompare(y.system.kind) || x.name.localeCompare(y.name)); return `<div class="fg-row">${own ? act("buy", g === "sg" || setting("blackMarket") ? "Ver género" : "Comprar", { ic: "two-coins" }) : ""}<p><small>Arrastra un objeto a la hoja de una figura para dárselo.</small></p></div><ul class="fg-items">${it.map((i) => `<li class="fg-item magic" draggable="true" data-item-id="${i.id}"><img src="${esc(i.img)}" alt=""><div><b data-action="tell">${esc(i.name)}</b><small>${KINDS[i.system.kind] ?? ""} · ${esc(i.system.desc)}</small></div><i class="fg-price">${C.sellPrice(b, i)} ${G.cur}</i>${own ? `<span class="fg-tools">${["grimorio", "mercancia", "secreto", "informacion"].includes(i.system.kind) || i.system.props.ship ? "" : act("give", "", { ic: "three-friends", tip: "Dar a una figura" })}${i.system.kind === "informacion" || i.system.props.pre || ["pSuenos", "pAceite", "pVida", "pRestauracion"].includes(i.system.slug) ? act("usevault", "", { ic: "swap-bag", tip: "Usar" }) : ""}${act("sell", "", { ic: "two-coins", tip: "Vender" })}${act("edit", "", { ic: "quill-ink", tip: "Ver detalles" })}</span>` : ""}</li>`).join("") || `<li class="empty">Vacía. Por ahora.</li>`}</ul>`; },
+      base: () => `${CAT[g].bases.length ? `<h3>Edificio</h3><div class="fg-cards">${CAT[g].bases.map((x) => `<button type="button" class="fg-pick ${s.base === x.slug ? "on" : ""}" data-action="base" data-k="${x.slug}" ${own ? "" : "disabled"}><img src="${icon(x.img)}" alt=""><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></button>`).join("")}</div>` : `<div class="fg-fields"><label>Nombre de la nave <input type="text" name="system.home" value="${esc(s.home)}" placeholder="La Última Moneda"></label></div>`}<h3>${g === "sg" ? "Mejoras de la nave" : "Recursos"}</h3><ul class="fg-casts">${CAT[g].upgrades.map((u) => { const n = s.upgrades.filter((x) => x === u.slug).length, full = n >= (u.slug === "meditacion" ? 2 : 1); return `<li class="${n ? "on" : ""}"><div><b>${esc(u.name)}${n > 1 ? ` ×${n}` : ""}</b><small>${esc(u.desc)}</small></div>${full ? "<em>Instalado</em>" : act("upgrade", `${u.cost} ${G.cur}`, { data: { k: u.slug }, off: !own || u.cost > s.gold })}</li>`; }).join("")}</ul>`,
+      notas: () => `<textarea name="system.notes" class="fg-notes" placeholder="Crónica de la campaña…">${esc(s.notes)}</textarea><div class="fg-fields"><label>Color <input type="color" name="system.color" value="${esc(s.color)}"></label><label>Deuda <input type="number" name="system.debt" value="${s.debt}"></label><label>Experiencia <input type="number" name="system.xp" value="${s.xp}"></label><label>Partidas <input type="number" name="system.games" value="${s.games}"></label></div>`,
+    }[tab]();
+    return `<header class="fg-head" style="--band:${s.color}"><button type="button" class="fg-portrait" data-action="portrait" title="Cambiar imagen"><img src="${esc(b.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(b.name)}" class="fg-name"><input type="text" name="system.motto" value="${esc(s.motto)}" class="fg-motto" placeholder="Lema, grito de guerra o amenaza"></div>
+      <div class="fg-purse"><button type="button" data-action="gold" title="Ajustar la caja" ${own ? "" : "disabled"}>${img("two-coins")}<b>${s.gold}</b><small>${G.cur}</small></button><span>${img("laurel-crown")}<b>${s.xp}</b><small>PX</small></span>${s.debt ? `<em>Deuda: ${s.debt}</em>` : ""}</div></header>
+    <nav class="fg-tabs">${tabs.map(([k, l]) => `<button type="button" data-action="fgTab" data-tab="${k}" class="${k === tab ? "on" : ""}${k === "tras" && s.stage ? " alert" : ""}">${esc(l)}</button>`).join("")}</nav><div class="fg-scroll" data-scroll="${tab}">${body}</div>`;
+  }
+  _onRender(c, o) {
+    super._onRender(c, o);
+    for (const li of this.element.querySelectorAll("li[draggable]")) li.addEventListener("dragstart", (e) => { const i = this.document.items.get(li.dataset.itemId); e.dataTransfer.setData("text/plain", JSON.stringify(i.toDragData())); });
+  }
+}
+/** Al soltar un objeto de la bóveda sobre una figura, se comprueba si puede llevarlo. */
+export function hookDrops() {
+  Hooks.on("dropActorSheetData", (actor, sheet, data) => {
+    if (data.type !== "Item" || !data.uuid) return;
+    if (data.uuid.startsWith("Compendium.") && actor.type === "caster" && actor.system.game !== "sg" && fromUuidSync(data.uuid)?.type === "power") {
+      fromUuid(data.uuid).then((p) => { const q = p.system; if (q.game !== actor.system.game) return warn("Ese hechizo es de otra ambientación."); if (actor.powers.some((x) => x.system.slug === q.slug)) return warn("Ya lo conoce."); return actor.createEmbeddedDocuments("Item", [powerData(q.game, q.slug, { own: actor.system.school })]); });
+      return false;
+    }
+    const i = fromUuidSync(data.uuid), from = i?.parent;
+    if (from?.type !== "band" || !actor.isFigure) return;
+    if (actor.system.band !== from.id) { warn("No pertenece a esa banda."); return false; }
+    C.giveItem(from, i, actor);
+    return false;
+  });
+}
+
+/* ═════════ Contador y objeto ═════════ */
+export class LootSheet extends FGSheet {
+  static DEFAULT_OPTIONS = { classes: ["fg-loot"], position: { width: 380, height: 400 } };
+  html() { const s = this.document.system; return `<header class="fg-head"><button type="button" class="fg-portrait" data-action="portrait"><img src="${esc(this.document.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(this.document.name)}" class="fg-name"></div></header><div class="fg-scroll" data-scroll="l"><div class="fg-fields"><label>Tipo <select name="system.kind">${opt([["tesoro", "Tesoro"], ["central", "Tesoro central"], ["fisico", "Botín físico"], ["datos", "Botín de datos"]], s.kind)}</select></label><label class="chk"><input type="checkbox" name="system.locked" ${s.locked ? "checked" : ""}> Cerrado</label><label>Voluntad para abrirlo <input type="number" name="system.lockTN" value="${s.lockTN}"></label><label class="chk"><input type="checkbox" name="system.stuck" ${s.stuck ? "checked" : ""}> No se puede mover con magia</label></div></div>`; }
+}
+export class GearSheet extends Paint(ItemSheetV2) {
+  static DEFAULT_OPTIONS = { classes: ["fg-sheet", "fg-itemsheet"], position: { width: 460, height: 520 }, window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, actions: { portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation; new FP({ type: "image", current: this.document.img, callback: (p) => this.document.update({ img: p }) }).render(true); } } };
+  get title() { return this.document.name; }
+  html() {
+    const i = this.document, s = i.system, g = s.game, G = GAMES[g], P = i.type === "power" ? POWER(g, s.slug) : null;
+    const num = (n, l, v) => `<label>${l} <input type="number" name="system.${n}" value="${v}"></label>`;
+    return `<header class="fg-head"><button type="button" class="fg-portrait" data-action="portrait"><img src="${esc(i.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(i.name)}" class="fg-name"><p>${i.type === "power" ? esc([schoolName(g, s.school) || G.power, P?.en].filter(Boolean).join(" · ")) : esc(KINDS[s.kind] ?? { trait: "Rasgo", injury: "Lesión", effect: "Efecto" }[i.type] ?? "")}</p></div></header>
+    <div class="fg-scroll" data-scroll="i"><textarea name="system.desc" class="fg-notes short">${esc(s.desc)}</textarea><div class="fg-fields">
+    ${i.type === "power" ? `${num("cn", G.cn, s.cn)}${num("baseCn", `${G.cn} base`, s.baseCn)}${g === "sg" ? num("strain", "Tensión", s.strain) : ""}<p>${esc(catText(s.cats))}</p>` : ""}
+    ${i.type === "gear" ? `${num("slots", "Huecos", s.slots)}${num("buy", `Compra (${G.cur})`, s.buy)}${num("sell", `Venta (${G.cur})`, s.sell)}${s.uses.max ? num("uses.value", `Usos (de ${s.uses.max})`, s.uses.value) : ""}${s.weapon.melee || s.weapon.ranged ? `${num("weapon.dmg", "Daño", s.weapon.dmg ?? 0)}${s.weapon.ranged ? num("weapon.range", "Alcance (″)", s.weapon.range ?? 24) : ""}` : ""}<label class="chk"><input type="checkbox" name="system.broken" ${s.broken ? "checked" : ""}> Inservible</label>${s.weapon.ranged ? `<label class="chk"><input type="checkbox" name="system.jammed" ${s.jammed ? "checked" : ""}> Encasquillada</label><label class="chk"><input type="checkbox" name="system.loaded" ${s.loaded ? "checked" : ""}> Cargada</label>` : ""}` : ""}
+    ${i.type === "trait" ? num("value", "Valor", s.value) : ""}${i.type === "effect" ? `<p>${esc(describe(s.mods, s.data))}</p>` : ""}</div></div>`;
+  }
+}
+export { CreatorApp };

@@ -1,0 +1,464 @@
+/** Partida: iniciativa, fases, activaciones, sucesos de escenario y barra de turno. */
+import { ID, GAMES, CAT, icon, esc, creatureData, lootData, SCENARIOS, CREATURE, UNWANTED, encounterTable } from "./config.mjs";
+import * as R from "./rules.mjs";
+import * as G from "./geometry.mjs";
+import * as B from "./board.mjs";
+import * as A from "./actions.mjs";
+import { checkEffects, castPower, useItem } from "./cast.mjs";
+import { ask, confirm, pick, say, d20, face, btn, warn, setting, CHAT, settle, theme } from "./ui.mjs";
+import { up, asGM, delItems, delDrawing, delToken } from "./socket.mjs";
+
+export const EMPTY = { active: false, game: "fg2", scene: "", turn: 0, phase: -1, bands: [], order: [], idx: 0, init: {}, eligible: [], used: 0, group: [], current: "", storm: 0, words: [], dark: 0, taken: 0, scenario: "", fired: [], unwanted: false, fast: [], timewalk: null, surprised: [], scope: [], bellOff: false, counts: {} };
+export const get = () => { try { return { ...EMPTY, ...game.settings.get(ID, "match") }; } catch { return { ...EMPTY }; } };
+/** ¿Hay partida en la escena visible? */
+export const on = () => { const m = get(); return m.active && m.scene === canvas.scene?.id; };
+export const scenario = () => SCENARIOS.find((s) => s.game === get().game && s.slug === get().scenario) ?? null;
+export const setMatch = (d) => game.settings.set(ID, "match", { ...get(), ...d });
+export const patch = (d) => (game.user.isGM ? setMatch(d) : asGM("match", { data: d }));
+export const remote = (fn, ...args) => (game.user.isGM ? REMOTE[fn](...args) : asGM("call", { fn, args }));
+const bandOf = (id) => game.actors.get(id);
+const nm = (t) => t.name || t.actor.name;
+const tk = (id) => canvas.scene?.tokens.get(id) ?? null;
+const fresh = (t) => t.actor.system.act.turn !== get().turn;
+const mine = (t) => t.actor.isOwner;
+
+/* ───────── Lo que solo puede hacer el director ───────── */
+export const REMOTE = {
+  summon: async ({ g, slug, n = 1, p, control = "", summoner = "", summonerActor = "", hp = 0 }) => {
+    const folder = game.folders.find((f) => f.type === "Actor" && f.getFlag(ID, "fauna")) ?? (await Folder.create({ name: "Criaturas en juego", type: "Actor", color: "#3a1f1f", flags: { [ID]: { fauna: true } } }));
+    let a = game.actors.find((x) => x.type === "creature" && x.system.kind === slug && x.system.game === g && x.folder?.id === folder.id);
+    a ??= await Actor.create({ ...creatureData(g, slug), folder: folder.id });
+    const out = [], big = a.has("grande"), r = big ? 0.75 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const q = A.freeSpot(p, r, out), d = await a.getTokenDocument({ name: n > 1 ? `${a.name} ${i + 1}` : a.name, width: big ? 1.5 : 1, height: big ? 1.5 : 1, actorLink: false, flags: { [ID]: { summoner, summonerActor } } }), o = d.toObject();
+      Object.assign(o, B.xyFor(o, q));
+      const [t] = await canvas.scene.createEmbeddedDocuments("Token", [o]);
+      const upd = {};
+      if (control) upd["system.control"] = control;
+      if (hp) upd["system.health.value"] = Math.max(1, t.actor.system.health.value - hp);
+      if (Object.keys(upd).length) await t.actor.update(upd);
+      out.push({ ...q, r });
+    }
+    await say({ g, title: `Aparece${n > 1 ? "n" : ""}: ${a.name}${n > 1 ? ` ×${n}` : ""}`, img: a.img, body: control ? `<p>A las órdenes de <b>${esc(bandOf(control)?.name)}</b>.</p>` : "" });
+    return out.length;
+  },
+  placeLoot: async (list) => {
+    const ids = [];
+    for (const x of list) {
+      const d = lootData(x.kind);
+      let a = game.actors.find((q) => q.type === "loot" && q.system.kind === x.kind && q.getFlag(ID, "proto"));
+      a ??= await Actor.create({ ...d, flags: { [ID]: { proto: true } } });
+      const td = (await a.getTokenDocument({ name: x.name ?? a.name, width: 0.8, height: 0.8, actorLink: false, flags: { [ID]: { taken: !!x.taken } } })).toObject();
+      Object.assign(td, B.xyFor(td, B.clampTable(x, 0.4)));
+      const [t] = await canvas.scene.createEmbeddedDocuments("Token", [td]);
+      await t.actor.update({ "system.locked": !!x.locked, "system.lockTN": x.lockTN ?? 14, "system.special": x.special ?? "" });
+      ids.push(t.id);
+    }
+    return ids;
+  },
+  moveLoot: async (id, p) => { const t = tk(id); if (t?.actor?.type === "loot") await t.update(B.xyFor(t, p), { [ID]: true }); },
+  putToken: async (actorId, p) => { const a = game.actors.get(actorId); if (!a?.isFigure || B.tokenOf(a)) return; const d = (await a.getTokenDocument({ hidden: false })).toObject(); Object.assign(d, B.xyFor(d, B.clampTable(p, d.width / 2))); await canvas.scene.createEmbeddedDocuments("Token", [d]); },
+  recruit: async (data) => { const out = await Actor.createDocuments(data.map((d) => { const b = game.actors.get(d.system.band); return { ...d, ownership: b ? foundry.utils.deepClone(b.ownership) : { default: 0 }, folder: b?.folder?.id ?? null }; })); return out.map((a) => a.id); },
+  breach: async (id) => { const d = canvas.scene.drawings.get(id), p = d && B.flag(d).piece; if (p) await d.update({ [`flags.${ID}.piece.block`]: false, [`flags.${ID}.piece.breached`]: true }); },
+  kill: async (id) => { const t = tk(id); if (t) await t.update({ [`flags.${ID}.kills`]: (B.flag(t).kills ?? 0) + 1 }); },
+  elevate: async (id, e) => { const t = tk(id); if (t) await t.update({ elevation: Number(e) || 0 }, { [ID]: true }); },
+  score: async (id, tally) => { const b = bandOf(id); if (!b) return; const T = { ...b.system.tally }; for (const [k, v] of Object.entries(tally)) T[k] = (T[k] ?? 0) + v; await b.update({ "system.tally": T }); },
+  event: (when, ctx) => runEvents(when, ctx),
+  advance: (id) => advance(id),
+  checkEnd: () => endCheck(),
+};
+export const placeLoot = (l) => remote("placeLoot", l);
+export const score = (b, tally) => (b?.type === "band" ? remote("score", b.id, tally) : null);
+export const event = (when, { at = null, who = null } = {}) => remote("event", when, { at, whoId: who?.uuid ?? null });
+export const checkEnd = () => remote("checkEnd");
+
+/* ───────── Permisos y gasto de acciones ───────── */
+/** kind: mover · otra · sustituye (puede ocupar el lugar del movimiento). */
+export async function may(t, kind, { power = false } = {}) {
+  if (!on()) return true;
+  const m = get(), s = t.actor.system, a = s.act, over = async (why) => (game.user.isGM && t.actor.side !== null && (await confirm("Saltarse la regla", `${why} ¿Permitirlo de todos modos?`, { g: m.game })) ? true : (game.user.isGM || warn(why), false));
+  if (!mine(t)) return warn("No llevas esa figura.");
+  if (a.turn !== m.turn || a.done || (m.current !== t.id && !m.group.includes(t.id))) return over(`${nm(t)} no está activa.`);
+  if (a.left < 1) return over("No le quedan acciones.");
+  if (kind === "otra") {
+    if (a.total > 1 && a.other >= a.total - 1) return over("Una de sus acciones tiene que ser de movimiento.");
+    if (power && (m.game === "sg" ? a.spells >= 1 : a.spells >= 2)) return over(m.game === "sg" ? "Solo un poder por activación." : "No más de dos hechizos por activación.");
+  }
+  if (m.group.length && kind !== "mover") {
+    const wait = m.group.map(tk).filter((x) => x && x.actor.system.act.moves < 1 && x.actor.system.act.left > 0 && !B.engaged(x).length && !x.actor.fx("pinned"));
+    if (wait.length) return over(`Activación en grupo: antes deben moverse todos (falta ${wait.map(nm).join(", ")}).`);
+  }
+  return true;
+}
+export async function spend(t, kind, extra = {}) {
+  if (!on()) { if (extra.moved) return; return; }
+  const a = t.actor.system.act, u = { "system.act.left": Math.max(0, a.left - 1) };
+  if (kind === "mover") { u["system.act.moves"] = a.moves + 1; u["system.act.inches"] = a.inches + (extra.inches ?? 0); }
+  if (kind === "otra") u["system.act.other"] = a.other + 1;
+  if (extra.moved) u["system.act.moved"] = true;
+  if (extra.cleared) u["system.act.cleared"] = true;
+  if (extra.shot) { u["system.act.shot"] = true; u["system.act.shotTurn"] = get().turn; }
+  if (extra.spells !== undefined) u["system.act.spells"] = extra.spells;
+  await up(t.actor, u);
+}
+export async function autoFinish(t) {
+  if (!on() || !tk(t.id) || get().current !== t.id || get().group.length) return;
+  const a = t.actor.system.act;
+  if (a.turn === get().turn && !a.done && a.left < 1 && setting("autoEnd")) await finish(t);
+}
+
+/* ───────── Activación ───────── */
+const LEAD = ["lider", "segundo"];
+/** Figuras que un bando puede activar en la fase actual. */
+export function eligibleFor(band, phase, { snapshot = false } = {}) {
+  const F = B.figures(), own = F.filter((t) => t.actor.side === band && fresh(t));
+  if (phase === 2) return own.filter((t) => t.actor.type !== "caster" || !LEAD.includes(t.actor.system.role));
+  if (phase === 3) return F.filter((t) => !t.actor.side && fresh(t));
+  const boss = own.find((t) => t.actor.system.role === LEAD[phase]);
+  if (!boss) return [];
+  const g = get().game;
+  return [boss, ...own.filter((t) => t.id !== boss.id && !t.actor.system.role && (t.actor.fx("guided")?.system.source === boss.actor.id || (B.gapOf(t, boss) <= 3.01 && (g === "fg1" || B.sees(boss, t)))))];
+}
+const lead = (band, phase) => B.figures().find((t) => t.actor.side === band && t.actor.system.role === LEAD[phase]);
+export const quota = (band, phase) => Math.max(0, 3 + (lead(band, phase)?.actor.system.extra.lead ?? 0));
+export const nowBand = () => { const m = get(); return m.phase === 3 ? "" : m.order[m.idx] ?? ""; };
+function canActivate(t) {
+  const m = get(), a = t.actor;
+  if (m.current && tk(m.current) && !tk(m.current).actor.system.act.done && m.current !== t.id) return `Primero termina ${nm(tk(m.current))}.`;
+  if (m.phase < 0) return "Falta tirar la iniciativa.";
+  const tw = m.timewalk;
+  if (tw && tw.id === t.id && tw.phases.includes(m.phase) && a.side === nowBand()) return null;
+  if (!fresh(t)) return `${nm(t)} ya se ha activado este turno.`;
+  const quick = (m.fast ?? []).some((f) => f.id === t.id);
+  if (quick) return null;
+  if (m.phase === 3) return a.side ? "Es la fase de criaturas." : null;
+  if (a.side !== nowBand()) return `Le toca a ${bandOf(nowBand())?.name}.`;
+  if (m.phase < 2) {
+    if (!m.eligible.includes(t.id)) return `${nm(t)} no empezó la fase a 3″ de su ${GAMES[m.game][m.phase ? "second" : "leader"].toLowerCase()}.`;
+    if (!a.system.role && m.used >= quota(a.side, m.phase)) return "Ya ha activado a todos los soldados que puede en esta fase.";
+  } else if (LEAD.includes(a.system.role)) return "Se activa en su propia fase.";
+  return null;
+}
+export async function activate(t, { group = false, silent = false } = {}) {
+  if (!on()) return warn("No hay partida en esta escena.");
+  if (!mine(t)) return warn("No llevas esa figura.");
+  const why = group ? null : canActivate(t);
+  if (why) { if (!game.user.isGM || silent) return warn(why); if (!(await confirm("Fuera de turno", `${why} ¿Activarla igualmente?`, { g: get().game }))) return; }
+  const m = get(), a = t.actor, s = a.system, tw = m.timewalk?.id === t.id && m.timewalk.phases.includes(m.phase) && !fresh(t);
+  const upd = { current: group ? m.current || t.id : t.id };
+  if (m.phase < 2 && m.phase >= 0 && !s.role && a.side) upd.used = m.used + 1;
+  if ((m.fast ?? []).some((f) => f.id === t.id)) upd.fast = m.fast.filter((f) => f.id !== t.id);
+  if (tw) upd.timewalk = { ...m.timewalk, phases: m.timewalk.phases.filter((p) => p !== m.phase) };
+  await patch(upd);
+  await checkEffects(t, "inicioActivacion");
+  if (!tk(t.id)) return;
+  let drown = false;
+  if (A.inWater(t)) drown = !(await A.swimCheck(t));
+  if (!tk(t.id)) return finish(t);
+  if (a.has("acuatico") && !A.inWater(t)) { const r = await A.statRoll(a, "will", 16, { label: "Fuera del agua", quiet: true }); if (!r.ok) await A.hurt(t, 5, {}); }
+  let burnt = false;
+  if (A.inLava(t)) { await A.hurt(t, 5, {}); if (!tk(t.id)) return finish(t); const r = await A.statRoll(a, "will", 18, { label: "Lava" }); burnt = !r.ok; await say({ actor: a, title: "Entre la lava", img: icon("small-fire"), body: r.html, rolls: r.rolls }); }
+  const skip = a.effectsOf.filter((e) => e.system.data.skip), cap = a.fx("cap") || burnt ? 1 : 0;
+  let extra = s.state.extraNext, bank = false;
+  if (s.state.banked && !tw && (await confirm("Almacenar el Tiempo", `¿Usa ${esc(nm(t))} su acción guardada?`, { g: m.game }))) { extra++; bank = true; }
+  const total = tw ? m.timewalk.actions : drown ? 0 : R.actionsFor({ wounded: s.wounded, poisoned: s.state.poisoned, stunned: s.state.stunned, cap, skip: skip.length, extra });
+  await up(a, { "system.act": { turn: m.turn, left: total, total, moves: tw ? s.act.moves : 0, inches: 0, other: 0, spells: 0, moved: false, shot: false, cleared: false, charged: false, done: false, kills: 0, shotTurn: s.act.shotTurn }, "system.state.stunned": false, "system.state.extraNext": 0, ...(bank ? { "system.state.banked": false } : {}) });
+  const eaten = skip.filter((e) => !e.system.until).map((e) => e.id);
+  if (eaten.length) await delItems(a, eaten);
+  const why2 = [s.wounded && "herido", s.state.poisoned && "envenenado", s.state.stunned && "aturdido", skip.length && skip[0].name, drown && "se hunde"].filter(Boolean);
+  if (total < 2 && !tw && why2.length) await say({ actor: a, title: `${nm(t)}: ${total ? "una sola acción" : "sin acciones"}`, body: `<p>${esc(why2.join(", "))}.</p>` });
+  if (!group) t.object?.control({ releaseOthers: true });
+  if (!total) await finish(t);
+  return true;
+}
+/** Activación en grupo: primero se mueven todos, después actúan. */
+export async function groupActivate() {
+  const m = get(), b = nowBand(), list = m.eligible.map(tk).filter((t) => t && fresh(t) && mine(t));
+  if (m.phase > 1 || m.phase < 0) return warn("Solo en la fase del líder o de su segundo.");
+  const boss = list.find((t) => t.actor.system.role);
+  if (!boss) return warn("Ya se ha activado.");
+  const q = quota(b, m.phase), sold = list.filter((t) => t.id !== boss.id && t.actor.effect("posesion") === undefined);
+  const r = await ask("Activación en grupo", `<p>Primero se mueven todas las figuras y después cada una hace su segunda acción. Elige hasta <b>${q}</b> soldados.</p><div class="fg-opts">${sold.map((t) => `<label class="fg-opt"><input type="checkbox" data-list="1" name="ids" value="${t.id}"><img src="${esc(t.texture.src)}" alt=""><span><b>${esc(nm(t))}</b></span></label>`).join("") || "<p>No hay soldados a 3″.</p>"}</div>`, { g: m.game, buttons: [["ok", "Activar el grupo"], ["no", "Cancelar"]] });
+  if (r?.action !== "ok") return;
+  const ids = [boss.id, ...(r.ids ?? []).slice(0, q)];
+  await patch({ group: ids, current: boss.id });
+  for (const i of ids) if (tk(i)) await activate(tk(i), { group: true });
+}
+export async function finish(t) {
+  if (!on()) return;
+  if (tk(t.id)) {
+    if (!mine(t)) return warn("No llevas esa figura.");
+    const slowed = t.actor.effectsOf.filter((e) => e.system.until === "finActivacion").map((e) => e.id);
+    await checkEffects(t, "finActivacion");
+    if (slowed.length) await delItems(t.actor, slowed);
+    await up(t.actor, { "system.act.done": true, "system.act.left": 0, "system.act.turn": get().turn });
+  }
+  const m = get(), group = m.group.filter((i) => i !== t.id && tk(i) && !tk(i).actor.system.act.done);
+  await patch({ group, current: group[0] ?? "" });
+  if (group.length) tk(group[0])?.object?.control({ releaseOthers: true });
+}
+/** Termina el turno de la banda en esta fase. */
+export async function endBand() {
+  const m = get(), b = nowBand();
+  if (m.phase === 3) return remote("advance", "");
+  const left = (m.phase < 2 ? m.eligible.map(tk).filter((t) => t && fresh(t) && t.actor.system.role) : eligibleFor(b, m.phase));
+  if (left.length && !(await confirm("Terminar", `Queda sin activar: <b>${left.map((t) => esc(nm(t))).join(", ")}</b>. ¿Pasar igualmente?`, { g: m.game }))) return;
+  for (const i of [m.current, ...m.group]) if (tk(i) && !tk(i).actor.system.act.done) await finish(tk(i));
+  return remote("advance", b);
+}
+async function advance(from) {
+  const m = get();
+  if (from && from !== nowBand()) return;
+  const waiting = (m.fast ?? []).map((f) => tk(f.id)).filter((t) => t && fresh(t));
+  if (m.game !== "sg" && m.game !== "fg1" && waiting.length && !(await confirm("Reflejos Rápidos", `Falta activar a ${waiting.map((t) => esc(nm(t))).join(", ")} en esta fase. ¿Continuar sin hacerlo?`, { g: m.game }))) return;
+  let { idx, phase } = m;
+  for (;;) {
+    idx++;
+    if (phase === 3 || idx >= m.order.length) { phase++; idx = 0; }
+    if (phase > 3) return endTurn();
+    if (phase === 3) break;
+    if (eligibleFor(m.order[idx], phase).length || (m.timewalk?.phases.includes(phase) && tk(m.timewalk.id)?.actor.side === m.order[idx])) break;
+  }
+  await enter(phase, idx, (m.fast ?? []).filter((f) => f.next));
+}
+async function enter(phase, idx, fast = get().fast) {
+  const m = get(), band = phase === 3 ? "" : m.order[idx];
+  await setMatch({ phase, idx, used: 0, group: [], current: "", fast, eligible: phase < 2 ? eligibleFor(band, phase).map((t) => t.id) : [] });
+  const G_ = GAMES[m.game];
+  if (phase === 3) {
+    await runEvents("criaturas");
+    const wild = eligibleFor("", 3);
+    await say({ g: m.game, title: `Fase de criaturas`, sub: `Turno ${m.turn}`, img: icon("paw-print"), body: wild.length ? `<p>${wild.length} sin control.</p>` : "<p>No hay criaturas en la mesa.</p>" });
+    if (!wild.length) return endTurn();
+    if (setting("creatures") === "auto") { const { runAll } = await import("./ai.mjs"); await runAll(); if (get().phase === 3) await endTurn(); }
+  } else await say({ g: m.game, title: `${bandOf(band)?.name}`, sub: `Turno ${m.turn} · ${G_.phases[phase]}`, img: bandOf(band)?.img, tone: "turn" });
+}
+
+/* ───────── Turnos ───────── */
+async function endTurn() {
+  const m = get();
+  for (const t of B.figures()) { await checkEffects(t, "finTurno"); }
+  await sweep("fin");
+  if (m.game === "fg2") for (const p of B.pieces().filter((x) => x.mine && !B.figures().some((t) => t.actor.id === x.caster))) { const r = await d20(m.game); if (r.fgDie >= 11) await delDrawing(p.doc); }
+  await runEvents("fin");
+  if (m.unwanted) await unwanted(m.turn);
+  if (!get().active) return;
+  await setMatch({ phase: -1, idx: 0, current: "", group: [], eligible: [], timewalk: null, surprised: [], fast: (get().fast ?? []).filter((f) => f.next) });
+}
+async function sweep(when) {
+  const m = get();
+  for (const p of B.pieces().filter((x) => x.end?.when === when && !(x.end.skip && (x.turn ?? 0) >= m.turn))) {
+    const r = await d20(m.game), off = R.vanishes(p.end, r.fgDie), n = { niebla: "La niebla", humo: "El humo", muro: "El muro", holo: "El holograma", puente: "El puente", circulo: "El círculo de protección", vapor: "La nube de vapor" }[p.key] ?? "El efecto";
+    await say({ g: m.game, title: off ? `${n} desaparece` : `${n} continúa`, body: face(r.fgDie), rolls: [r] });
+    if (off) await delDrawing(p.doc);
+  }
+}
+export async function rollInitiative() {
+  if (!game.user.isGM) return;
+  const m = get(), g = m.game, turn = m.turn + 1, raw = {}, bonus = {}, rolls = [];
+  for (const id of m.order.length ? m.order : m.bands) {
+    if (!B.figures().some((t) => t.actor.side === id)) { if (turn > 1) continue; }
+    const r = await d20(g);
+    rolls.push(r);
+    raw[id] = r.fgDie;
+    const fx = B.figures().filter((t) => t.actor.side === id && t.actor.system.extra.init).map((t) => t.actor.system.extra.init), scope = m.scope.includes(id) ? CAT[g].upgrades.find((u) => u.slug === "telescopio")?.fx.init ?? 0 : 0;
+    bonus[id] = { aware: g === "fg1" ? Math.max(0, ...fx) : Math.min(4, fx.reduce((a, b) => a + b, 0)), scope };
+    if (scope) await bandOf(id).update({ "system.last": { ...bandOf(id).system.last, scope: true } });
+  }
+  const ids = Object.keys(raw), score = (id, top) => raw[id] + bonus[id].scope + (top || g === "fg1" ? bonus[id].aware : 0);
+  const tie = {};
+  for (const id of ids) tie[id] = Math.random();
+  const first = [...ids].sort((a, b) => score(b, true) - score(a, true) || tie[b] - tie[a])[0];
+  const order = [first, ...ids.filter((x) => x !== first).sort((a, b) => score(b) - score(a) || tie[b] - tie[a])];
+  await say({ g, title: `Turno ${turn}: iniciativa`, tone: "turn", img: icon("hourglass"), rolls, body: order.map((id, i) => `<div class="fg-roll ${i ? "" : "win"}" style="--band:${bandOf(id).system.color}">${face(raw[id])}<div class="fg-who"><b>${esc(bandOf(id).name)}</b><small>${i ? "" : "Jugador principal"}${bonus[id].aware || bonus[id].scope ? ` · +${bonus[id].aware + bonus[id].scope}` : ""}</small></div><span class="fg-total">${score(id, !i)}</span></div>`).join("") });
+  await setMatch({ turn, order, idx: 0, init: raw, scope: [], phase: 0, used: 0, current: "", group: [] });
+  for (const t of B.figures()) await checkEffects(t, "inicioTurno");
+  await sweep("inicio");
+  await runEvents("inicio");
+  await runEvents("iniciativa");
+  let i = 0, p = 0;
+  while (p < 3 && !eligibleFor(order[i], p).length) { i++; if (i >= order.length) { i = 0; p++; } }
+  await enter(p, p === 3 ? 0 : i);
+}
+/** Empieza la partida con las bandas indicadas sobre la escena actual. */
+export async function start(bands, { scenario: sc = "", unwanted: un = false } = {}) {
+  const g = bands[0].system.game;
+  await setMatch({ ...EMPTY, active: true, game: g, scene: canvas.scene.id, bands: bands.map((b) => b.id), order: [], scenario: sc, unwanted: un });
+  for (const b of bands) await b.update({ "system.tally": Object.fromEntries(Object.keys(b.system.tally ?? {}).map((k) => [k, 0])), "system.secured": [], "system.bonus": [], "system.stage": 0 });
+  const s = scenario();
+  await say({ g, title: s?.name ?? "Partida estándar", sub: `${bands.map((b) => b.name).join(" contra ")}`, img: icon("crossed-swords"), tone: "turn", body: s ? `<p>${esc(s.setup)}</p><ul>${s.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : "<p>Recuperad los contadores y salid con vida.</p>" });
+  if (s?.start?.encounters === "esquinas") { const T = B.table(); for (const p of [[T.x0 + 1, T.y0 + 1], [T.x1 - 1, T.y0 + 1], [T.x1 - 1, T.y1 - 1], [T.x0 + 1, T.y1 - 1]]) await A.encounter(g, { x: p[0], y: p[1] }); }
+}
+async function endCheck() {
+  if (!on()) return;
+  const m = get(), F = B.figures(), left = m.bands.filter((id) => F.some((t) => t.actor.side === id));
+  const loose = B.loots().length + F.filter((t) => t.actor.system.state.loot.length).length;
+  if (m.taken + (m.game === "sg" ? 1 : 0) > 0 && !loose) return offerEnd("El último contador ha salido de la mesa.");
+  if (left.length <= 1 && m.bands.length > 1) return offerEnd(left.length ? `Solo queda ${bandOf(left[0]).name} en la mesa.` : "No queda nadie en la mesa.");
+  if (!left.length) return offerEnd("No queda nadie en la mesa.");
+}
+const offerEnd = (t) => say({ g: get().game, title: "La partida puede terminar", body: `<p>${esc(t)}</p>`, img: icon("checkered-flag"), buttons: [btn("endMatch", "Terminar la partida")] });
+CHAT.endMatch = async (msg) => { if (!game.user.isGM) return warn("Lo confirma el director."); await settle(msg, "Partida terminada"); return stop(); };
+/** Reparte lo que queda y abre la secuencia posterior a la partida. */
+export async function stop() {
+  const m = get();
+  if (!m.active) return;
+  const g = m.game, F = B.figures(), left = m.bands.filter((id) => F.some((t) => t.actor.side === id));
+  const give = async (id, l) => { const b = bandOf(id); await b.update({ "system.secured": [...b.system.secured, ...l.map(({ kind, special, name }) => ({ kind, special: special ?? "", name }))] }); if (g !== "sg") await REMOTE.score(id, { tesoro: l.length }); };
+  if (left.length === 1) {
+    for (const t of F.filter((x) => x.actor.side === left[0] && x.actor.system.state.loot.length)) await give(left[0], t.actor.system.state.loot);
+    for (const l of B.loots()) {
+      const x = { kind: l.actor.system.kind, name: l.actor.name, special: l.actor.system.special };
+      if (g === "fg1") { await give(left[0], [x]); continue; }
+      const r = await d20(g);
+      await say({ g, title: r.fgDie >= 15 ? "También se lo llevan" : "Se pierde", sub: x.name, img: l.texture.src, body: `${face(r.fgDie)}<p>Hace falta 15+.</p>`, rolls: [r] });
+      if (r.fgDie >= 15) await give(left[0], [x]);
+    }
+  }
+  for (const id of m.bands) {
+    const b = bandOf(id);
+    if (!b) continue;
+    const lead = b.members.find((x) => x.system.role === "lider");
+    if (g !== "fg1" && (g === "sg" || lead)) await REMOTE.score(id, { partida: 1 });
+    await b.update({ "system.stage": 1, "system.games": b.system.games + 1, "system.bribe": false, "system.improvedStat": false, "system.improvedSpell": false });
+  }
+  const tokens = canvas.scene.tokens.filter((t) => ["creature", "loot"].includes(t.actor?.type) && !(t.actorLink && t.actor?.system.band));
+  if (tokens.length) await canvas.scene.deleteEmbeddedDocuments("Token", tokens.map((t) => t.id));
+  await setMatch({ ...EMPTY });
+  await say({ g, title: "Fin de la partida", img: icon("checkered-flag"), tone: "turn", body: `<table class="fg-table"><tr><th>${GAMES[g].band}</th><th>${GAMES[g].loot}</th></tr>${m.bands.map((id) => `<tr><td>${esc(bandOf(id)?.name)}</td><td>${bandOf(id)?.system.secured.length ?? 0}</td></tr>`).join("")}</table><p>Abrid la hoja de la ${GAMES[g].band.toLowerCase()} para resolver heridas, experiencia y ${GAMES[g].loot.toLowerCase()}.</p>` });
+}
+
+/* ───────── Sucesos de escenario ───────── */
+const local = ([x, y]) => { const c = B.center(); return { x: c.x + x, y: c.y + y }; };
+export async function unwanted(plus, extra = 0) {
+  const r = await d20("sg"), n = r.fgDie + plus + extra, row = UNWANTED[Math.min(28, n)];
+  await say({ g: "sg", title: "Atención indeseada", img: icon("pirate-skull"), rolls: [r], body: `${face(r.fgDie)}<p>${r.fgDie} + ${plus + extra} = <b>${n}</b>: ${row ? row.map(([k, c]) => `${esc(CREATURE("sg", k).name)}${c > 1 ? ` ×${c}` : ""}`).join(" / ") : "nadie acude"}.</p>` });
+  for (const [k, c] of row ?? []) await REMOTE.summon({ g: "sg", slug: k, n: c, p: A.edgePoint("sg") });
+}
+async function spawnAt(e, ctx, g) {
+  const [k, n] = e.spawn, T = B.table(), key = `${scenario()?.slug}-${e.when}-${e.text}`;
+  let p;
+  if (Array.isArray(e.at)) { const used = get().counts[key] ?? [], free = e.at.map((_, i) => i).filter((i) => !e.unique || !used.includes(i)); if (!free.length) return; const i = free[Math.floor(Math.random() * free.length)]; p = local(e.at[i]); if (e.unique) await setMatch({ counts: { ...get().counts, [key]: [...used, i] } }); }
+  else if (typeof e.at === "number") { const o = ctx.at ?? B.center(); p = G.polar(o, Math.random() * 360, e.at + 0.5); }
+  else if (e.at === "tesoro") { const l = [...B.loots().map(B.posOf), ...(g === "fg2" ? B.figures().filter((t) => t.actor.system.state.loot.length).map(B.posOf) : [])]; const q = l[Math.floor(Math.random() * l.length)] ?? B.center(); p = G.polar(q, Math.random() * 360, 1.3); }
+  else if (e.at === "esquina") p = [{ x: T.x0 + 1, y: T.y0 + 1 }, { x: T.x1 - 1, y: T.y0 + 1 }, { x: T.x1 - 1, y: T.y1 - 1 }, { x: T.x0 + 1, y: T.y1 - 1 }][Math.floor(Math.random() * 4)];
+  else if (e.at === "lateral") p = Math.random() < 0.5 ? { x: T.x0 + 1, y: B.center().y } : { x: T.x1 - 1, y: B.center().y };
+  else p = A.edgePoint("sg");
+  await REMOTE.summon({ g, slug: k, n, p: B.clampTable(p) });
+}
+export async function runEvents(when, ctx = {}) {
+  const s = scenario(), m = get(), g = m.game;
+  if (!s || !m.active) return;
+  for (const [i, e] of (s.events ?? []).entries()) {
+    if (e.when !== when || (e.once && m.fired.includes(i)) || (e.after && m.turn <= e.after) || (e.turn && m.turn !== e.turn)) continue;
+    const fire = async () => { if (e.once) await setMatch({ fired: [...get().fired, i] }); if (e.spawn) await spawnAt(e, ctx, g); };
+    if (e.maxInit || e.multiple || e.lowOdd) {
+      const I = Object.entries(m.init), low = Math.min(...I.map((x) => x[1])), who = e.lowOdd ? (low % 2 ? [I.find((x) => x[1] === low)] : []) : I.filter(([, v]) => (e.maxInit ? v <= e.maxInit : v % e.multiple === 0));
+      for (const [id] of who) { const c = get().counts[`lim-${i}-${id}`] ?? 0; if (e.limit && c >= e.limit) continue; await say({ g, title: s.name, sub: bandOf(id)?.name, img: icon("dice-twenty-faces-twenty"), body: `<p>${esc(e.text)}</p>` }); await setMatch({ counts: { ...get().counts, [`lim-${i}-${id}`]: c + 1 } }); await spawnAt(e, ctx, g); }
+      continue;
+    }
+    if (e.min) {
+      const r = await d20(g), bonus = e.mod === "recogidos" ? m.taken : 0, force = e.last && m.taken >= e.last, ok = force || r.fgDie + bonus >= e.min;
+      await say({ g, title: s.name, sub: e.text, img: icon("dice-twenty-faces-twenty"), rolls: [r], body: `${face(r.fgDie)}<p>${bonus ? `${r.fgDie} + ${bonus} = ${r.fgDie + bonus}. ` : ""}${ok ? "<b>¡Sí!</b>" : `Hace falta ${e.min}+.`}</p>` });
+      if (ok) await fire();
+      continue;
+    }
+    if (e.roll) { for (const id of e.perPlayer ? m.bands.filter((x) => B.figures().some((t) => t.actor.side === x)) : [null]) { const r = await d20(g), row = R.tier(e.roll, r.fgDie); await say({ g, title: s.name, sub: id ? `${e.text}: elige ${bandOf(id)?.name}` : e.text, img: icon("dice-twenty-faces-twenty"), rolls: [r], body: `${face(r.fgDie)}<p>${esc(row[2])}</p>` }); if (row[3]) for (let k = 0; k < (row[3][0] === "shengrylla" ? row[3][1] : 1); k++) await REMOTE.summon({ g, slug: row[3][0], n: row[3][0] === "shengrylla" ? 1 : row[3][1], p: A.edgePoint("sg") }); if (s.slug === "pecio" && r.fgDie >= 3 && r.fgDie <= 4) await setMatch({ unwanted: true }); if (s.slug === "pecio" && r.fgDie >= 9 && r.fgDie <= 12) await setMatch({ dark: get().dark ? 0 : 12 }); } continue; }
+    if (e.encounters) { const n = m.bellOff ? 1 : e.encounters; for (let k = 0; k < n; k++) await A.encounter(g); continue; }
+    if (e.mines) { const left = B.pieces().filter((p) => p.label?.startsWith("Mina ")); if (!left.length) continue; const p = left[Math.floor(Math.random() * left.length)], c = G.lerp(p.poly[0], p.poly[Math.floor(p.poly.length / 2)], 0.5); await delDrawing(p.doc); await say({ g, title: `¡${p.label} explota!`, img: icon("bright-explosion") }); await A.blast(null, c, e.mines.rad, { name: "Mina", img: icon("bright-explosion"), parts: [["Ataque", e.mines.b]], dmg: 0, magic: true, elem: true }); continue; }
+    if (e.steam) { const v = B.pieces().filter((p) => p.label?.startsWith("Respiradero")); const p = v[Math.floor(Math.random() * v.length)]; if (!p) continue; const c = G.lerp(p.poly[0], p.poly[Math.floor(p.poly.length / 2)], 0.5), dup = B.pieces().some((q) => q.key === "vapor" && q.vent === p.label); await say({ g, title: `${p.label} suelta vapor`, img: icon("steam-blast") }); if (!dup) await B.placeShape(B.circlePoly(c, e.steam.rad), "vapor", { block: true, vent: p.label, end: { when: "fin", min: 12 } }); if (m.turn > 1) { const near = B.figures().filter((t) => G.dist(B.posOf(t), c) - B.posOf(t).r <= 1).map((t) => t.id); const at = (b) => ({ name: "Vapor", img: icon("steam-blast"), parts: [["Ataque", b]], dmg: 0 }); await A.blast(null, c, 1, at(3)); await A.blast(null, c, e.steam.rad, at(0), { skip: near }); } continue; }
+    if (e.nearest) { const c = B.center(), t = B.figures().filter((x) => x.actor.side && B.sight(c, x, { game: g }).far === false).sort((a, b) => G.dist(c, B.posOf(a)) - G.dist(c, B.posOf(b)))[0]; if (t && !m.counts.navefuera) await A.shot(null, t, { name: "Defensas de la nave", img: icon("sentry-gun"), parts: [["Ataque", e.nearest]], dmg: 0 }, { from: c, noHasty: true }); continue; }
+    if (e.port) { const r = await d20(g); await say({ g, title: s.name, sub: e.text, rolls: [r], img: icon("rocket-flight"), body: `${face(r.fgDie)}<p>${r.fgDie <= 4 ? `La nave ${r.fgDie} enciende motores: ataque de +4 a toda figura a 4″; se aleja tantas pulgadas como daño y pierde la mitad.` : "Suma el turno + 2 y consulta Atención indeseada."}</p>` }); if (r.fgDie > 4) { const n = r.fgDie + m.turn + 2, row = UNWANTED[Math.min(28, n)]; await say({ g, title: "Atención indeseada", body: `<p>Resultado ${n}: ${row ? row.map(([k, c]) => `${esc(CREATURE("sg", k).name)} ×${c}`).join(" / ") : "nadie acude"}.</p>` }); for (const [k, c] of row ?? []) await REMOTE.summon({ g, slug: k, n: c, p: A.edgePoint("sg") }); } continue; }
+    if (e.die) { const r = await d20(g); await say({ g, title: s.name, rolls: [r], img: icon("mine-wagon"), body: `${face(r.fgDie)}<p>${esc(e.text)}</p><p>Avance de ${r.fgDie}″: ${r.fgDie % 2 ? "constructo pequeño" : "tesoro"}.</p>` }); continue; }
+    if (e.spawn) { await say({ g, title: s.name, img: icon("dice-twenty-faces-twenty"), body: `<p>${esc(e.text)}</p>` }); await fire(); continue; }
+    await say({ g, title: s.name, sub: "Suceso del escenario", img: icon("scroll-unfurled"), body: `<p>${esc(e.text)}</p>` });
+  }
+}
+/** Sucesos que se lanzan a mano (cabañas, cajas…). */
+export async function manualEvent() {
+  const s = scenario(), e = s?.events?.find((x) => x.when === "manual"), g = get().game;
+  if (!e) return warn("Este escenario no tiene tablas manuales.");
+  const t = canvas.tokens.controlled[0]?.document, r = await d20(g), row = R.tier(e.table, r.fgDie), v = row?.[2];
+  await say({ g, title: s.name, img: icon("dice-twenty-faces-twenty"), rolls: [r], body: `${face(r.fgDie)}<p>${esc(e.text)}</p><p><b>${v ? esc(CREATURE(g, v)?.name ?? v) : "Nada"}</b></p>` });
+  if (!v) return;
+  const p = t ? B.posOf(t) : B.center();
+  if (CREATURE(g, v)) await remote("summon", { g, slug: v, n: 1, p: G.polar(p, Math.random() * 360, 1.8) });
+  else if (v === "Explota") await A.blast(null, p, 2, { name: "Caja explosiva", img: icon("bright-explosion"), parts: [["Ataque", 5]], dmg: 0, magic: true });
+  else if (t?.actor.band) { const b = t.actor.band; await up(b, { "system.bonus": [...b.system.bonus, { label: "Caja con hallazgos", xp: 15 }] }); }
+}
+B.setSightLimit(() => { const m = get(); if (!m.active) return 99; return Math.min(24 + (m.game === "fg1" ? 75 : 0), m.dark || 99, scenario()?.sight ?? 99); });
+
+/* ───────── Barra de turno y acciones ───────── */
+const el = (id) => document.getElementById(id) ?? Object.assign(document.body.appendChild(document.createElement("div")), { id });
+export const selected = () => canvas.tokens?.controlled.map((t) => t.document).find((d) => d.actor?.isFigure) ?? null;
+export const DO = {
+  init: rollInitiative, end: endBand, group: groupActivate, manual: manualEvent,
+  table: async () => (await import("./table.mjs")).TableApp.open(),
+  creatures: async () => { const { runAll } = await import("./ai.mjs"); await runAll(); if (get().phase === 3 && !eligibleFor("", 3).length) await endTurn(); },
+  creature: async () => { const { runNext } = await import("./ai.mjs"); await runNext(); },
+  scope: async (t, d) => { const m = get(); await patch({ scope: m.scope.includes(d.id) ? m.scope.filter((x) => x !== d.id) : [...m.scope, d.id] }); },
+  bell: async () => { if (game.user.isGM) await setMatch({ bellOff: !get().bellOff }); },
+  focus: async (t, d) => { const x = tk(d.id); if (!x) return; canvas.animatePan({ x: x.object.center.x, y: x.object.center.y, duration: 250 }); if (x.isOwner) x.object.control({ releaseOthers: true }); },
+  activate: (t) => activate(t), finish: (t) => finish(t),
+  ai: async (t) => { const { runOne } = await import("./ai.mjs"); await runOne(t); },
+  move: (t) => A.moveAction(t), run: (t) => A.moveAction(t, { kind: "correr" }), jump: (t) => A.moveAction(t, { kind: "salto" }),
+  fight: (t) => A.fightAction(t), hand: (t) => A.fightHand(t), shoot: (t) => A.shootAction(t), reload: (t) => A.clearJam(t), loot: (t) => A.lootAction(t), drop: (t) => A.dropAction(t), fall: (t) => A.fallAction(t),
+  sheet: (t) => t.actor.sheet.render(true),
+  power: async (t) => { const g = t.actor.system.game, l = t.actor.powers.filter((p) => /[LTPE]/.test(p.system.cats)); const p = await pick(GAMES[g].cast, l.map((x) => ({ value: x, label: `${x.name} (${x.system.cn}+)`, img: x.img, hint: x.system.desc, disabled: x.system.forgotten })), { g, width: 520 }); if (p) await castPower(t, p); },
+  item: async (t) => { const g = t.actor.system.game, l = t.actor.gear((i) => i.usable && (i.system.kind === "pergamino" ? t.actor.type === "caster" : Object.keys(i.system.props.auto ?? {}).length && !i.system.props.pre)); if (!l.length) return warn("No lleva nada que pueda usar."); const i = await pick("Usar objeto", l.map((x) => ({ value: x, label: x.name, img: x.img, hint: x.system.desc })), { g }); if (i) await useItem(t, i); },
+  stat: async (t) => { const g = t.actor.system.game, r = await ask("Tirada de característica", `<div class="fg-fields"><label>Característica <select name="s">${[["move", "Movimiento"], ["fight", "Combate"], ["shoot", "Disparo"], ["armour", "Armadura"], ["will", "Voluntad"], ["health", "Salud"]].map(([k, l]) => `<option value="${k}" ${k === "will" ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Número objetivo <input type="number" name="tn" value="14" min="1" max="40"></label><label>Modificador <input type="number" name="m" value="0"></label><label class="chk"><input type="checkbox" name="a"> Gasta una acción</label></div>`, { g, buttons: [["ok", "Tirar"], ["no", "Cancelar"]] }); if (r?.action !== "ok") return; if (r.a) { if (!(await may(t, "otra"))) return; await spend(t, "otra"); } const x = await A.statRoll(t.actor, r.s, r.tn, { parts: [["Modificador", r.m]] }); await say({ actor: t.actor, title: x.ok ? "Superada" : "Fallada", img: icon("dice-twenty-faces-twenty"), body: x.html, rolls: x.rolls }); },
+};
+let running = false;
+async function run(key, data) {
+  if (running) return;
+  running = true;
+  const t = selected();
+  try { await DO[key]?.(t, data); if (t && !["activate", "finish", "group", "focus", "sheet"].includes(key)) await autoFinish(t); } catch (e) { console.error("Frostgrave |", e); ui.notifications.error("Algo ha fallado. Revisa la consola (F12)."); } finally { running = false; draw(); }
+}
+export const action = run;
+const B_ = (k, label, ic, o = {}) => `<button type="button" data-do="${k}" ${o.id ? `data-id="${o.id}"` : ""} class="${o.cls ?? ""}" ${o.off ? "disabled" : ""} title="${esc(o.tip ?? label)}"><img src="${icon(ic)}" alt=""><span>${esc(label)}</span></button>`;
+export const draw = foundry.utils.debounce(() => {
+  if (!canvas?.ready || !game.ready) return;
+  const m = get(), here = on(), top = el("fg-turn"), bar = el("fg-bar"), g = here ? m.game : setting("game"), L = GAMES[g];
+  top.className = `${theme(g)} ${here ? "" : "off"}`;
+  if (here) {
+    const b = bandOf(nowBand()), cur = tk(m.current), own = b?.isOwner || game.user.isGM;
+    const list = m.phase < 0 ? [] : m.phase === 3 ? eligibleFor("", 3) : m.phase < 2 ? m.eligible.map(tk).filter((t) => t && t.actor.isFigure) : B.figures().filter((t) => t.actor.side === nowBand() && !LEAD.includes(t.actor.system.role));
+    const fast = (m.fast ?? []).map((f) => tk(f.id)).filter((t) => t && fresh(t));
+    top.style.setProperty("--band", b?.system.color ?? "#b3261e");
+    top.innerHTML = `<div class="ft-head"><span class="ft-turn">${m.turn || "–"}</span><div class="ft-phases">${L.phases.map((p, i) => `<i class="${i === m.phase ? "on" : i < m.phase ? "done" : ""}">${p}</i>`).join("")}</div><b class="ft-band">${m.phase < 0 ? "Iniciativa" : m.phase === 3 ? "Criaturas" : esc(b?.name ?? "")}</b></div>
+      <div class="ft-list">${[...new Set([...list, ...fast])].map((t) => `<button type="button" data-do="focus" data-id="${t.id}" class="${t.id === m.current ? "cur" : ""} ${fresh(t) ? "" : t.actor.system.act.done ? "done" : ""}" title="${esc(nm(t))}"><img src="${esc(t.texture.src)}" alt="${esc(nm(t))}"><small>${t.actor.system.health.value}</small></button>`).join("")}</div>
+      <div class="ft-acts">${m.phase < 0 ? (game.user.isGM ? B_("init", "Tirar iniciativa", "rolling-dices", { cls: "go" }) : "<em>Esperando la iniciativa</em>") + m.bands.map(bandOf).filter((x) => x?.isOwner && x.system.upgrades.includes("telescopio") && !x.system.last.scope).map((x) => B_("scope", `Telescopio${m.scope.includes(x.id) ? " ✓" : ""}`, "spyglass", { id: x.id, tip: `Telescopio celestial de ${x.name}` })).join("") : m.phase === 3 ? (game.user.isGM ? B_("creatures", "Mover todas", "paw-print", { cls: "go" }) + B_("creature", "Siguiente", "paw-front") + B_("end", "Terminar", "checkered-flag") : "<em>Actúan las criaturas</em>") : own ? (m.phase < 2 && !m.group.length && !cur ? B_("group", "En grupo", "three-friends", { tip: "Activación en grupo" }) : "") + B_("end", "Pasar", "checkered-flag", { cls: "go", tip: "Termina el turno de tu banda en esta fase" }) : `<em>Juega ${esc(b?.name ?? "")}</em>`}
+      ${scenario()?.events?.some((e) => e.when === "manual") ? B_("manual", "Tabla", "rolling-dices", { tip: "Tabla del escenario junto a la figura elegida" }) : ""}${m.scenario === "campana" && game.user.isGM ? B_("bell", m.bellOff ? "Campana callada" : "Callar campana", "ringing-bell") : ""}${game.user.isGM ? B_("table", "Mesa", "treasure-map") : ""}</div>`;
+  } else top.innerHTML = game.user.isGM ? `<div class="ft-acts">${B_("table", "Preparar mesa", "treasure-map")}</div>` : "";
+  const t = selected();
+  bar.className = `${theme(t?.actor.system.game ?? g)} ${t ? "" : "off"}`;
+  B.setActive(here ? m.current : null);
+  if (!t) return void (bar.innerHTML = "");
+  const a = t.actor, s = a.system, act = !here || (s.act.turn === m.turn && !s.act.done && (m.current === t.id || m.group.includes(t.id))), eng = B.engaged(t).length > 0, own = t.isOwner, near = A.lootNear(t).length > 0;
+  bar.style.setProperty("--band", bandOf(a.side)?.system.color ?? "#b3261e");
+  const st = [["M", s.eff.move], ["C", s.eff.fight], ["D", s.eff.shoot], ["A", s.eff.armour], ["V", s.eff.will]].map(([k, v], i) => `<i><small>${k}</small>${i === 0 || i === 3 ? v : v >= 0 ? `+${v}` : v}</i>`).join("");
+  const can = here && !act && fresh(t) && own, btns = [];
+  if (can) btns.push(B_("activate", "Activar", "power-button", { cls: "go", off: !!canActivate(t) && !game.user.isGM, tip: canActivate(t) ?? "Activar esta figura" }));
+  if (own && act) {
+    if (!eng) { btns.push(B_("move", "Mover", "walking-boot", { tip: `Mover (${R.moveAllowance(s.eff.move, here ? s.act.moves : 0)}″)` })); if (!here || s.act.left === s.act.total) btns.push(B_("run", "¡Corre!", "run", { tip: "3″ sin penalizaciones; termina la activación" })); }
+    if (eng) btns.push(B_("fight", "Combatir", "crossed-swords", { cls: "hot" }));
+    if (a.fx("hand")) btns.push(B_("hand", "Romper mano", "skeletal-hand"));
+    if (a.guns.length || s.integrated.length > 1) { btns.push(B_("shoot", "Disparar", "targeting", { off: eng })); if (a.gear((i) => i.system.jammed || (i.system.weapon.reload && !i.system.loaded)).length) btns.push(B_("reload", "Recargar", "clockwise-rotation", { cls: "hot", tip: "Recargar o despejar el arma (puede sustituir al movimiento)" })); }
+    if (a.type === "caster") btns.push(B_("power", L.cast === "Activar" && s.game === "sg" ? "Poder" : GAMES[s.game].cast, s.game === "sg" ? "power-lightning" : "spell-book", { off: s.game !== "sg" && eng }));
+    btns.push(B_("item", "Objeto", "swap-bag", { off: eng }));
+    if (near) btns.push(B_("loot", B.loots().find((l) => l.id === A.lootNear(t)[0].id)?.actor.system.locked ? "Desbloquear" : "Recoger", "open-treasure-chest", { cls: "hot" }));
+    if (s.state.loot.length) btns.push(B_("drop", "Soltar", "drop-weapon"));
+    if (a.gear((i) => i.usable && i.system.props.jump).length) btns.push(B_("jump", "Salto", "jetpack", { off: eng }));
+    btns.push(B_("stat", "Tirada", "dice-twenty-faces-twenty"));
+    if ((t.elevation ?? 0) > 0) btns.push(B_("fall", "Caída", "falling"));
+    if (!a.side && game.user.isGM) btns.push(B_("ai", "Automática", "brain", { tip: "Que actúe según las reglas de criaturas" }));
+    if (here) btns.push(B_("finish", "Acabar", "checked-shield", { cls: s.act.left < 1 ? "go" : "" }));
+  } else if (own && !a.side && here && game.user.isGM && fresh(t)) btns.push(B_("ai", "Automática", "brain"));
+  bar.innerHTML = `<button type="button" class="fb-face" data-do="sheet" title="Abrir la hoja de ${esc(nm(t))}"><img src="${esc(a.img)}" alt=""><b>${s.health.value}<small>/${s.health.max}</small></b></button><div class="fb-main"><div class="fb-top"><strong>${esc(nm(t))}</strong><span class="fb-stats">${st}</span>${here && act ? `<span class="fb-pips" title="Acciones">${Array.from({ length: Math.max(s.act.total, 1) }, (_, i) => `<i class="${i < s.act.left ? "on" : ""}"></i>`).join("")}</span>` : ""}<span class="fb-tags">${[eng && "en combate", s.wounded && "herido", s.state.poisoned && "envenenado", s.state.stunned && "aturdido", s.state.loot.length && (s.game === "sg" ? "con botín" : "con tesoro"), s.state.banked && "acción guardada", s.state.fortune && "fortuna", ...a.effectsOf.map((e) => e.name)].filter(Boolean).map((x) => `<em>${esc(x)}</em>`).join("")}</span></div><div class="fb-btns">${btns.join("")}</div></div>`;
+}, 70);
+export function hookHud() {
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("#fg-turn [data-do], #fg-bar [data-do]"); if (b) { e.preventDefault(); run(b.dataset.do, b.dataset); } });
+  for (const h of ["canvasReady", "controlToken", "updateToken", "createToken", "deleteToken", "updateActor", "createItem", "updateItem", "deleteItem", "createDrawing", "deleteDrawing", "updateDrawing"]) Hooks.on(h, () => draw());
+}
+export { encounterTable, delToken };

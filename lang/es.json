@@ -1,0 +1,6 @@
+{
+  "TYPES": {
+    "Actor": { "caster": "Mago, aprendiz u oficial", "casterPl": "Magos y oficiales", "soldier": "Soldado", "soldierPl": "Soldados", "creature": "Criatura", "creaturePl": "Criaturas", "band": "Banda o tripulación", "bandPl": "Bandas y tripulaciones", "loot": "Contador de tesoro o botín", "lootPl": "Contadores" },
+    "Item": { "gear": "Equipo u objeto", "gearPl": "Equipo y objetos", "power": "Hechizo o poder", "powerPl": "Hechizos y poderes", "trait": "Rasgo", "traitPl": "Rasgos", "injury": "Lesión permanente", "injuryPl": "Lesiones permanentes", "effect": "Efecto", "effectPl": "Efectos" }
+  }
+}

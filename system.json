@@ -1,0 +1,33 @@
+{
+  "id": "frostgrave",
+  "title": "Frostgrave y Stargrave (no oficial)",
+  "description": "Sistema no oficial para jugar a Frostgrave (1.ª y 2.ª edición) y Stargrave en Foundry VTT: bandas y tripulaciones, creador de personajes, hechizos y poderes, plantillas de movimiento y disparo, criaturas automáticas, escenarios, tesoros y campaña. Requiere los manuales.",
+  "version": "1.0.0",
+  "compatibility": { "minimum": "13", "verified": "14" },
+  "authors": [{ "name": "Elfonochasis" }],
+  "esmodules": ["module/main.mjs"],
+  "styles": ["styles/frostgrave.css"],
+  "languages": [{ "lang": "es", "name": "Español", "path": "lang/es.json" }, { "lang": "en", "name": "English", "path": "lang/es.json" }],
+  "documentTypes": {
+    "Actor": { "caster": { "htmlFields": ["notes"] }, "soldier": { "htmlFields": ["notes"] }, "creature": { "htmlFields": ["notes"] }, "band": { "htmlFields": ["notes"] }, "loot": { "htmlFields": ["notes"] } },
+    "Item": { "gear": {}, "power": {}, "trait": {}, "injury": {}, "effect": {} }
+  },
+  "packs": [
+    { "name": "soldados", "label": "Soldados", "type": "Actor", "path": "packs/soldados", "system": "frostgrave" },
+    { "name": "criaturas", "label": "Criaturas", "type": "Actor", "path": "packs/criaturas", "system": "frostgrave" },
+    { "name": "equipo", "label": "Equipo general", "type": "Item", "path": "packs/equipo", "system": "frostgrave" },
+    { "name": "poderes", "label": "Hechizos y poderes", "type": "Item", "path": "packs/poderes", "system": "frostgrave" },
+    { "name": "tesoros", "label": "Tesoros, tecnología y artefactos", "type": "Item", "path": "packs/tesoros", "system": "frostgrave" },
+    { "name": "reglas", "label": "Consulta y escenarios", "type": "JournalEntry", "path": "packs/reglas", "system": "frostgrave" },
+    { "name": "tablas", "label": "Tablas", "type": "RollTable", "path": "packs/tablas", "system": "frostgrave" },
+    { "name": "macros", "label": "Macros", "type": "Macro", "path": "packs/macros", "system": "frostgrave" }
+  ],
+  "packFolders": [{ "name": "Frostgrave y Stargrave", "sorting": "m", "color": "#1b5474", "packs": ["soldados", "criaturas", "equipo", "poderes", "tesoros", "reglas", "tablas", "macros"] }],
+  "grid": { "type": 0, "distance": 1, "units": "in" },
+  "primaryTokenAttribute": "health",
+  "socket": true,
+  "url": "https://github.com/elfonochasis/foundryvtt_frostgrave",
+  "manifest": "https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/system.json",
+  "download": "https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/frostgrave.zip",
+  "bugs": "https://github.com/elfonochasis/foundryvtt_frostgrave/issues"
+}
