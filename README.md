@@ -70,7 +70,7 @@ Las piezas son dibujos con reglas dentro. Se mueven con la herramienta de dibujo
 
 ## Ficha de figura
 
-Un terminal distinto por ambientación. Cada punto de Salud es una pieza: un clic deja la Salud en ese punto. Un clic en una característica la tira, y en el nombre de un objeto o hechizo lo cuenta en el chat. ▼ y ▲ indican que el valor actual difiere del base. El criterio visual está en `DESIGN.md`.
+Una página de códice en Frostgrave 1, un nicho gótico en Frostgrave 2 y un cartel de space opera en Stargrave. Cada punto de Salud es una pieza: un clic deja la Salud en ese punto. Un clic en una característica la tira, y en el nombre de un objeto o hechizo lo cuenta en el chat. ▼ y ▲ indican que el valor actual difiere del base. El criterio visual está en `DESIGN.md` y la procedencia del arte, en `assets/ficha/CREDITOS.md`.
 
 ## Escala
 
