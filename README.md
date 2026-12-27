@@ -68,6 +68,10 @@ Las piezas son dibujos con reglas dentro. Se mueven con la herramienta de dibujo
 
 `Mayús + P` abre la campaña: aventuras formadas por misiones encadenadas, que se abren según el resultado de las anteriores y pueden mantenerse en secreto. *Jugar esta misión* prepara la mesa de guerra. Al terminar la partida se anota el resultado, se reparten las recompensas y se abre el camino siguiente. Los jugadores ven el mapa y la crónica, sin editar.
 
+## Ficha de figura
+
+Un terminal distinto por ambientación. Cada punto de Salud es una pieza: un clic deja la Salud en ese punto. Un clic en una característica la tira, y en el nombre de un objeto o hechizo lo cuenta en el chat. ▼ y ▲ indican que el valor actual difiere del base. El criterio visual está en `DESIGN.md`.
+
 ## Escala
 
 Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,25″), el máximo que admiten los manuales, porque se ven mejor; en los ajustes se pueden bajar a 28 o 25 mm. Con un mapa propio a otra escala, el taller avisa y ofrece *Ajustar escala*.
