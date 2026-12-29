@@ -8,6 +8,11 @@
 
 Sistema **no oficial** para jugar a *Frostgrave* (1.ª y 2.ª edición) y *Stargrave* en Foundry VTT 14, compatible con la 13. Hacen falta los manuales: aquí solo hay valores de juego y resúmenes breves.
 
+## Capturas
+
+<p align="center"><img src="docs/capturas/figura-fg2.webp" alt="Frostgrave: hoja de mago y de soldado" width="720"></p>
+<p align="center"><img src="docs/capturas/banda-sg.webp" alt="Stargrave: hoja de tripulación" width="440"> <img src="docs/capturas/figura-sg.webp" alt="Stargrave: capitana y especialista" width="440"></p>
+
 ## Instalar
 
 En Foundry: **Sistemas de juego → Instalar sistema → URL del manifiesto**
@@ -101,6 +106,8 @@ npm run build:packs
 ```
 
 Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/scenery.py` y `python3 tools/grounds.py`, la escenografía y los suelos en 3D (necesitan `bpy` y los originales de `assets/terreno/CREDITOS.md`); `python3 tools/build_sheet_art.py <carpeta>`, el arte de fichas y ventanas a partir de los originales de `assets/ficha/CREDITOS.md`.
+
+Las capturas de `docs/capturas` se generan sin Foundry, con las plantillas reales y los datos de los compendios: `npm install --no-save handlebars jsdom playwright` y `node tools/capturas/capturar.mjs` (Chrome o Chromium; ruta en `CHROME` si no se encuentra). Qué se captura está en `tools/capturas/capturas.config.mjs`.
 
 ## Créditos
 

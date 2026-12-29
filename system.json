@@ -1,7 +1,8 @@
 {
   "id": "frostgrave",
   "title": "Frostgrave y Stargrave (no oficial)",
-  "description": "Sistema no oficial para jugar a Frostgrave (1.ª y 2.ª edición) y Stargrave en Foundry VTT: bandas y tripulaciones, creador de personajes, hechizos y poderes, plantillas de movimiento y disparo, órdenes para aliados, criaturas automáticas, constructor de mapas, escenarios y campañas, y gestión de tesoros. Requiere los manuales.",
+  "description": "Escaramuzas de magos en una ciudad helada y de tripulaciones en el espacio con Frostgrave (1.ª y 2.ª ed.) y Stargrave: creador de bandas, mesa de guerra que monta el escenario, plantillas de movimiento y disparo, criaturas automáticas, campañas y tesoros. Requiere los manuales.",
+  "media": [{"type": "setup", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_frostgrave/main/docs/capturas/figura-fg2.webp"}, {"type": "cover", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_frostgrave/main/docs/capturas/figura-fg2.webp"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_frostgrave/main/docs/capturas/figura-fg2.webp", "caption": "Frostgrave: hoja de mago y de soldado"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_frostgrave/main/docs/capturas/banda-sg.webp", "caption": "Stargrave: hoja de tripulación"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_frostgrave/main/docs/capturas/figura-sg.webp", "caption": "Stargrave: capitana y especialista"}],
   "version": "1.6.0",
   "compatibility": { "minimum": "13", "verified": "14" },
   "authors": [{ "name": "Elfonochasis" }],
