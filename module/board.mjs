@@ -2,6 +2,7 @@
 import { ID, icon, GAMES } from "./config.mjs";
 import * as G from "./geometry.mjs";
 import { upToken, spawn } from "./socket.mjs";
+import { artFor, packArt } from "./scenery.mjs";
 
 export const ppi = () => (canvas.scene.grid.units === "in" ? canvas.dimensions.distancePixels : canvas.dimensions.size);
 export const flag = (d) => d?.flags?.[ID] ?? {};
@@ -79,15 +80,22 @@ export const circlePoly = (p, r, n = 40) => Array.from({ length: n }, (_, i) => 
 const STYLE = {
   niebla: ["#cfe6f2", 0.75, "#eef9ff"], humo: ["#565b60", 0.85, "#2b2e31"], vapor: ["#d8dcd6", 0.7, "#ffffff"], barro: ["#5b4630", 0.6, "#35281a"], muro: ["#8fd3ee", 0.9, "#0d2430"], holo: ["#2ec4b6", 0.4, "#7ff5ea"], fuerza: ["#7fb7ff", 0.3, "#d6e8ff"],
   puente: ["#ffffff", 1, "#2b1d0f", "madera"], runa: ["#ff7a1a", 0.6, "#ffd23f"], circulo: ["#ffe9a8", 0.2, "#ffd23f"], ojo: ["#b88cff", 0.7, "#ffffff"], agua: ["#ffffff", 0.9, "#0e3040", "agua"], lava: ["#ffffff", 0.95, "#3d0c04", "lava"],
-  ruina: ["#ffffff", 1, "#0d1114", "muro-*"], bajo: ["#d8cfbc", 1, "#0d1114", "muro-*"], escombro: ["#ffffff", 0.9, "#2c2b28", "escombro"], maleza: ["#ffffff", 0.9, "#17240f", "maleza"], edificio: ["#ffffff", 1, "#0d1114", "tejado-*"], marca: ["#0b1012", 0.55, "#ffffff"],
+  ruina: ["#ffffff", 1, "#0d1114", "muro-*"], bajo: ["#d8cfbc", 1, "#0d1114", "muro-*"], escombro: ["#ffffff", 0.9, "#2c2b28", "escombro"], maleza: ["#ffffff", 0.9, "#17240f", "maleza"], edificio: ["#ffffff", 1, "#0d1114", "tejado-*"], marca: ["#0b1012", 0.55, "#ffffff"], adorno: ["#8a8f94", 0.6, "#2b2e31"],
 };
-/** Dato de Drawing a partir de un polígono en pulgadas. La textura va a escala natural, sin deformarse. */
+/** Dato de Drawing a partir de un polígono en pulgadas. Con imagen propia, el relleno queda invisible y scenery.mjs la dibuja encima; extra.art la fija a mano. */
 export function drawingData(poly, key, piece = {}, extra = {}) {
   const k = ppi(), xs = poly.map((p) => p.x * k), ys = poly.map((p) => p.y * k), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, [fill, alpha, stroke, tx] = STYLE[key] ?? STYLE.marca;
-  const g = flag(canvas.scene).table ?? game.settings.get(ID, "game");
-  return { author: game.user.id, x, y, shape: { type: "p", width: w, height: h, points: poly.flatMap((p) => [p.x * k - x, p.y * k - y]) }, fillType: tx ? 2 : 1, ...(tx ? { texture: `systems/${ID}/assets/terreno/${tx.replace("*", g)}.webp` } : {}), fillColor: fill, fillAlpha: alpha, strokeColor: stroke, strokeWidth: Math.max(3, Math.round(k / (tx ? 16 : 26))), strokeAlpha: 0.95, text: extra.text ?? "", fontSize: Math.round(k * 0.42), textColor: "#ffffff", textAlpha: extra.text ? 1 : 0.01, hidden: false, locked: !!extra.locked, flags: { [ID]: { piece: { key, ...piece }, ...(extra.flags ?? {}) } } };
+  const g = flag(canvas.scene).table ?? game.settings.get(ID, "game"), { art: kept, ...rules } = piece, list = extra.art ?? (kept ? null : artFor(poly, key, rules, g)), art = kept ?? (extra.art || list?.length ? packArt(list, poly) : null);
+  return { author: game.user.id, x, y, shape: { type: "p", width: w, height: h, points: poly.flatMap((p) => [p.x * k - x, p.y * k - y]) }, fillType: tx ? 2 : 1, ...(tx ? { texture: `systems/${ID}/assets/terreno/${tx.replace("*", g)}.webp` } : {}), fillColor: fill, fillAlpha: art ? 0.01 : alpha, strokeColor: stroke, strokeWidth: Math.max(3, Math.round(k / (tx ? 16 : 26))), strokeAlpha: art ? 0.01 : 0.95, ...(extra.sort ? { sort: extra.sort } : {}), text: extra.text ?? "", fontSize: Math.round(k * 0.42), textColor: "#ffffff", textAlpha: extra.text ? 1 : 0.01, hidden: false, locked: !!extra.locked, flags: { [ID]: { piece: { key, ...rules, ...(art ? { art } : {}) }, ...(extra.flags ?? {}) } } };
 }
 export const placeShape = (poly, key, piece, extra) => spawn("Drawing", [drawingData(poly, key, piece, extra)]);
+
+/** Da imagen a las piezas de mesas creadas antes de la 1.6. */
+export async function upgradePieces() {
+  const g = flag(canvas.scene).table; if (!g) return;
+  const L = pieces().filter((p) => !p.art && !p.power && !p.doc.rotation && p.doc.fillAlpha > 0.05).map((p) => ({ p, a: artFor(p.poly, p.key, p, g) })).filter((x) => x.a.length);
+  if (L.length) await canvas.scene.updateEmbeddedDocuments("Drawing", L.map(({ p, a }) => ({ _id: p.doc.id, fillAlpha: 0.01, strokeAlpha: 0.01, [`flags.${ID}.piece.art`]: packArt(a, p.poly) })));
+}
 
 /* ───────── Línea de visión y cobertura ───────── */
 const wallHit = (a, b) => { const k = ppi(); try { return CONFIG.Canvas.polygonBackends.sight.testCollision({ x: a.x * k, y: a.y * k }, { x: b.x * k, y: b.y * k }, { type: "sight", mode: "any" }); } catch { return false; } };

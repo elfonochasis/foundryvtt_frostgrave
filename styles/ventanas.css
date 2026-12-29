@@ -94,6 +94,7 @@
 .fgt-fg2.fg-card > header { margin: 6px 6px 0; background: linear-gradient(90deg, #0d2f51, #3f78a8); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .fgt-sg.fg-card { padding: 4px; border: 4px solid #3f606d; border-radius: 6px; background: linear-gradient(#033341, #021a20); }
 .fgt-sg.fg-card > header { background: none; border-bottom: 1px solid #9be8dd99; & h3 { text-transform: uppercase; color: #9be8dd; } }
+.fgt-sg.fg-card .fg-table { background: #04222b !important; } .fgt-sg.fg-card .fg-table :is(td, th) { border-color: #3f606d; }
 .fgt.fg-card.death > header { background: #8d2114; border: 0; & :is(h3, small) { color: #fff; } & img[src*="/icons/"] { filter: brightness(0) invert(1); } }
 .fgt-fg2.fg-card.loot > header h3 { color: #ffe3a1; }
 

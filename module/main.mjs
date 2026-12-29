@@ -1,4 +1,5 @@
 /** Punto de entrada: ajustes, modelos, hojas y ganchos. Foundry 13 y 14. */
+import { hook as dressHooks } from "./scenery.mjs";
 import { ID, GAMES, icon } from "./config.mjs";
 import * as D from "./models.mjs";
 import { FGActor, FGItem } from "./documents.mjs";
@@ -84,6 +85,8 @@ const CreatorHint = () => ui.notifications.info("Crea una banda con Mayús + C y
 /* ───────── Fichas ───────── */
 Hooks.on("preCreateToken", (t) => { if (!t.actor || !(t.actor.isFigure || t.actor.type === "loot") || t.parent?.grid?.units !== "in") return; const w = B.widthOf(t.actor), d = ((t.width - w) * t.parent.grid.size) / 2; t.updateSource({ width: w, height: w, x: Math.round(t.x + d), y: Math.round(t.y + d) }); });
 Hooks.on("drawToken", (t) => B.badge(t));
+dressHooks();
+Hooks.on("canvasReady", () => { if (game.users.activeGM?.isSelf) B.upgradePieces(); });
 Hooks.on("refreshToken", (t, f) => { if (f?.refreshSize && t._fg) B.badge(t); });
 for (const h of ["updateActor", "createItem", "updateItem", "deleteItem"]) Hooks.on(h, (d) => {
   if (canvas?.ready) B.refreshBadges();

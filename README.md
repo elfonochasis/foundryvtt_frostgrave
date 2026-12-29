@@ -59,7 +59,7 @@ Si varios jugadores comparten banda, el director reparte las figuras en la colum
 
 ## Taller de mapas y escenarios
 
-- **Mapa**: mesas de 2 a 6 pies, también rectangulares, con dos suelos por ambientación o tu propio mapa. Cuatro planos para generar escenografía (ruinas dispersas, barrio, plaza y canal), con opción de simetría. Catorce piezas para colocar a mano: `R` gira, `+` y `−` cambian el tamaño, `Esc` termina.
+- **Mapa**: mesas de 2 a 6 pies, también rectangulares, con tres suelos renderizados por ambientación o tu propio mapa. Cinco planos para generar escenografía (ruinas dispersas, barrio, plaza, canal y recinto), con opción de simetría. Catorce piezas de reglas y varios adornos que no afectan al juego (barriles, hogueras, obeliscos, tuberías…) para colocar a mano: `R` gira, `+` y `−` cambian el tamaño, `Esc` termina.
 - **Escenarios**: escribe preparación, reglas y experiencia, guarda la mesa abierta tal como está y añade sucesos (cuándo, con qué tirada, qué aparece y dónde). Los tuyos salen junto a los del manual y se exportan a un archivo.
 
 Las piezas son dibujos con reglas dentro. Se mueven con la herramienta de dibujo. Los muros de Foundry también cortan el paso y la visión.
@@ -100,7 +100,7 @@ npm test
 npm run build:packs
 ```
 
-Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/build_maps.py`, suelos y texturas; `python3 tools/build_sheet_art.py <carpeta>`, el arte de fichas y ventanas a partir de los originales de `assets/ficha/CREDITOS.md`.
+Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/scenery.py` y `python3 tools/grounds.py`, la escenografía y los suelos en 3D (necesitan `bpy` y los originales de `assets/terreno/CREDITOS.md`); `python3 tools/build_sheet_art.py <carpeta>`, el arte de fichas y ventanas a partir de los originales de `assets/ficha/CREDITOS.md`.
 
 ## Créditos
 

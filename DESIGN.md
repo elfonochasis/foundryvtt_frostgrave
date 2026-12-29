@@ -36,3 +36,13 @@ Sobre el mapa, Frostgrave 2 y Stargrave invierten el tema: los mismos nombres de
 - **Arte fijo, datos vivos:** ninguna imagen lleva texto, cifras ni botones. Procedencia en `assets/ficha/CREDITOS.md`.
 - **Prohibido:** fondos en mosaico, arte generado por IA y texto de menos de 12 px.
 - **Descartado:** terminal (1.2) y códice, nicho gótico y cartel (1.3). Eran objetos de otros mundos: ni el pergamino miniado ni el cartel retro aparecen en los manuales.
+
+## Mesa y escenografía
+
+- **Todo es 3D renderizado desde arriba**, con materiales fotográficos: piedra, pizarra, teja, chapa, nieve, barro. Nada de rellenos planos ni contornos negros.
+- **Escala:** 1 pulgada = 128 px en las piezas y 80 px en los suelos. El detalle se exagera (sillares de media pulgada) para que se lea con la mesa entera a la vista.
+- **Luz:** casi cenital en la imagen, para que la pieza pueda girar; la sombra arrojada la calcula `module/scenery.mjs` siempre hacia abajo a la derecha y según la altura de reglas.
+- **La imagen no manda:** movimiento, visión y cobertura usan el polígono. Los contornos irregulares son los mismos en `maps.mjs` y en `tools/scenery.py`.
+- **Paleta:** Frostgrave 2, piedra fría y nieve; Frostgrave 1, deshielo, barro, hiedra y teja; Stargrave, chapa gris, óxido, azul y naranja con luces cian.
+- **Suelos apagados y piezas con contraste**, para que las fichas y sus aros destaquen.
+- **Composición:** las ruinas llevan interior, y los cascotes, muros bajos y adornos se agrupan alrededor de ellas. El centro y las franjas de despliegue quedan libres.
