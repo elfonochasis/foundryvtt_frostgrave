@@ -135,7 +135,7 @@ const DUDAS = [
   ["Ha salido un aviso rojo de error", "Pulsa F12, copia la primera línea que empieza por «Frostgrave» y envíala con Ajustes → Soporte."],
 ];
 const HALLAZGOS = {
-  corregidos: [["sg", "Hoja del vacío", "El manual prohíbe usar armas de más de un hueco mientras está activa. Faltaba en el texto y en las reglas. Ya se aplica."]],
+  corregidos: [["sg", "Hoja del vacío", "El manual prohíbe usar armas de más de un hueco mientras está activa. Faltaba en el texto y en las reglas. Ya se aplica."], ["fg1 fg2 sg", "Texto de las armas especiales", "La pistola de alcance 14″ decía 10″, y ninguna explicaba su mejora. Solo fallaba el texto: la partida usaba el valor bueno."]],
   mano: [
     ["fg1 fg2", "Revelar Secreto, Imbuir Encantamiento", "Hacen la tirada. El efecto lo aplicáis vosotros."],
     ["fg1", "Oro de los Tontos", "Hace la tirada. Coloca el contador falso a mano."],

@@ -81,7 +81,11 @@ export function powerData(g, slug, { cn, own = null } = {}) {
 const priced = (o, buy, sell) => ({ ...o, system: { ...o.system, buy, sell } });
 /** Pociones, armas mágicas, objetos, tecnología y artefactos por clave única. */
 export const TREASURES = { fg1: {}, fg2: {}, sg: {} };
-const magicName = (b, s) => `${b}, ${Object.entries(s).map(([k, v]) => ({ dmg: `${sign(v)} al daño`, fight: `${sign(v)} Combate`, shoot: `${sign(v)} Disparo`, will: `${sign(v)} Voluntad`, armour: `${sign(v)} Armadura`, elem: "absorción elemental", range: `alcance ${v}″`, slots: `${v} hueco${v > 1 ? "s" : ""}` })[k]).join(", ")}`;
+/** Mejoras de un arma o armadura especial, en palabras. */
+const boons = (s) => Object.entries(s).map(([k, v]) => ({ dmg: `${sign(v)} al daño`, fight: `${sign(v)} Combate`, shoot: `${sign(v)} Disparo`, will: `${sign(v)} Voluntad`, armour: `${sign(v)} Armadura`, elem: "absorción elemental", range: `alcance ${v}″`, slots: `${v} hueco${v > 1 ? "s" : ""}` })[k]).join(", ");
+const magicName = (b, s) => `${b}, ${boons(s)}`;
+/** El texto del arma normal, con su alcance real y lo que añade. */
+const magicDesc = (d, s) => `${s.range ? d.replace(/(lcance )\d+″/, `$1${s.range}″`) : d} Además: ${boons(s)}.`;
 for (const g of ["fg2", "fg1"]) {
   const T = TREASURES[g];
   for (const [slug, name, roll, buy, sell, ing, desc, auto, img] of F.POTIONS[g])
@@ -90,7 +94,7 @@ for (const g of ["fg2", "fg1"]) {
     const b = GEAR(g, base), slug = `m${i + 1}`;
     if (b) {
       const o = gearData(g, base), { elem, ...rest } = bonus;
-      T[slug] = priced({ ...o, name: magicName(b.name, bonus), system: { ...o.system, slug, magic: true, bonus: rest, props: { ...o.system.props, ...(elem ? { elemAbsorb: true } : {}) }, weapon: b.kind === "arma" && !b.data.bow ? { ...o.system.weapon, magic: true } : o.system.weapon } }, buy, sell);
+      T[slug] = priced({ ...o, name: magicName(b.name, bonus), system: { ...o.system, desc: magicDesc(o.system.desc, bonus), slug, magic: true, bonus: rest, props: { ...o.system.props, ...(elem ? { elemAbsorb: true } : {}) }, weapon: b.kind === "arma" && !b.data.bow ? { ...o.system.weapon, magic: true } : o.system.weapon } }, buy, sell);
     } else T[slug] = priced({ name: base, type: "gear", img: icon(img), system: { game: g, slug, base: "", kind: "objeto", desc: bonus.elem ? "Reduce a la mitad (hacia arriba) todo el daño elemental." : "+1 a Armadura.", slots: 1, magic: true, bonus: bonus.elem ? {} : bonus, props: bonus.elem ? { elemAbsorb: true } : {}, uses: { value: 0, max: 0 }, equipped: true } }, buy, sell);
   });
   for (const [slug, name, buy, sell, desc, d, img] of F.ITEMS[g]) {
@@ -102,7 +106,7 @@ for (const g of ["fg2", "fg1"]) {
   const T = TREASURES.sg, g = "sg";
   SG.WEAPONS.forEach(([base, bonus, buy, sell], i) => {
     const o = gearData(g, base), slug = `w${i + 1}`, { slots, range, ...rest } = bonus, name = magicName(o.name, bonus);
-    T[slug] = priced({ ...o, name, system: { ...o.system, slug, magic: true, slots: slots ?? o.system.slots, bonus: rest, props: { ...o.system.props, indestructible: true }, weapon: { ...o.system.weapon, ...(range ? { range } : {}) } } }, buy, sell);
+    T[slug] = priced({ ...o, name, system: { ...o.system, desc: `${magicDesc(o.system.desc, bonus)} Indestructible.`, slug, magic: true, slots: slots ?? o.system.slots, bonus: rest, props: { ...o.system.props, indestructible: true }, weapon: { ...o.system.weapon, ...(range ? { range } : {}) } } }, buy, sell);
   });
   for (const [list, kind] of [[SG.TECH1, "tecnologia"], [SG.TECH2, "tecnologia"], [SG.ARTEFACTS, "artefacto"]])
     for (const [slug, name, buy, sell, desc, d, img] of list) {
