@@ -7,6 +7,7 @@ import * as A from "./actions.mjs";
 import * as M from "./match.mjs";
 import { ask, confirm, pick, number, say, d20, line, face, btn, warn, setting, CHAT, settle } from "./ui.mjs";
 import { up, addItems, delItems, delToken, delDrawing, askOwner } from "./socket.mjs";
+import { isActive, useActive } from "./special.mjs";
 
 const nm = (t) => t.name || t.actor.name;
 const tk = (id) => canvas.scene.tokens.get(id) ?? null;
@@ -61,7 +62,7 @@ const total = (p) => p.reduce((n, [, v]) => n + v, 0);
 /* ───────── Selección de blancos ───────── */
 const WHO = {
   self: () => false, any: () => true,
-  ally: (t, o) => o.actor.side === t.actor.side, soldier: (t, o) => o.actor.type === "soldier", caster: (t, o) => o.actor.type === "caster",
+  ally: (t, o) => o.actor.side === t.actor.side, enemy: (t, o) => B.hostile(t, o), troop: (t, o) => o.actor.side === t.actor.side && o.actor.type !== "caster" && !o.actor.has("demonio"), soldier: (t, o) => o.actor.type === "soldier", caster: (t, o) => o.actor.type === "caster",
   robot: (t, o) => o.actor.has("robot") && o.actor.side === t.actor.side,
 };
 function candidates(t, auto, cats, touch) {
@@ -72,7 +73,7 @@ function candidates(t, auto, cats, touch) {
     const self = o.id === t.id;
     if (self ? auto.shoot || auto.area || auto.ctrl || auto.push || auto.who === "ally" && false : false) return null;
     const v = eyes.map((e, i) => B.sight(e, o, { shooter: i ? null : t, game: g, limit: B.sightLimit() })).sort((x, y) => y.clear - x.clear || x.dist - y.dist)[0];
-    const why = !self && !v.clear && !touch ? "sin línea de visión" : v.dist > range + 0.01 ? "fuera de alcance" : !self && A.blockedTarget(t, o) && B.hostile(t, o) ? A.blockedTarget(t, o) : !okWho(o) && !(self && !auto.who) ? "no es un blanco válido" : (auto.not ?? []).some((k) => o.actor.has(k)) ? "inmune" : (o.actor.fx("immune")?.system.data.immune ?? []).includes(auto.slug) || o.actor.gear((i) => (i.system.props.immune ?? []).includes(auto.slug)).length || (auto.slug === "sugestion" && o.actor.has("cerrojo")) ? "inmune" : null;
+    const why = !self && !v.clear && !touch ? "sin línea de visión" : v.dist > range + 0.01 ? "fuera de alcance" : !self && A.blockedTarget(t, o) && B.hostile(t, o) ? A.blockedTarget(t, o) : auto.open && v.hid ? "tapado en parte por otra figura" : !okWho(o) && !(self && !auto.who) ? "no es un blanco válido" : (auto.not ?? []).some((k) => o.actor.has(k)) ? "inmune" : (o.actor.fx("immune")?.system.data.immune ?? []).includes(auto.slug) || o.actor.gear((i) => (i.system.props.immune ?? []).includes(auto.slug)).length || (auto.slug === "sugestion" && o.actor.has("cerrojo")) ? "inmune" : null;
     return { t: o, s: v, why, self };
   }).filter(Boolean);
 }
@@ -86,9 +87,11 @@ async function choose(t, auto, cats, title) {
 
 /* ───────── Lanzar ───────── */
 const needsTarget = (u) => !!(u.shoot || u.resist || u.eff || u.heal || u.ctrl || u.enchant || u.breakWeapon || u.push || u.blink || (u.move && u.who !== "self") || u.fast || u.emp || u.fling || u.area?.at === "target" || (u.purge && !u.purge.all) || u.forget) && u.who !== "self";
-/** Lanza un hechizo o activa un poder conocido. */
-export async function castPower(t, p, { freeAct = false } = {}) {
-  const a = t.actor, s = a.system, g = s.game, q = p.system, P = POWER(g, q.slug), u = { ...P.auto, slug: q.slug }, L = GAMES[g];
+/** Automatismo de un hechizo. Los que solo son personales no preguntan por el blanco. */
+const autoOf = (P) => ({ ...P.auto, slug: P.slug, ...(P.auto.eff && !P.auto.who && !/[LTE]/.test(P.cats) ? { who: "self" } : {}) });
+/** Lanza un hechizo o activa un poder conocido. via = objeto que lo permite: {name, bonus, noEffort, one}. Devuelve true si llega a intentarlo. */
+export async function castPower(t, p, { freeAct = false, via = null } = {}) {
+  const a = t.actor, s = a.system, g = s.game, q = p.system, P = POWER(g, q.slug), u = autoOf(P), L = GAMES[g];
   const inside = B.engaged(t).length > 0;
   if (!/[LTPE]/.test(q.cats)) return warn(`${p.name} se usa fuera de la partida: hazlo desde la hoja de ${L.band.toLowerCase()}.`);
   if (g !== "sg" && inside) return warn("No puede lanzar hechizos trabado en combate.");
@@ -106,7 +109,7 @@ export async function castPower(t, p, { freeAct = false } = {}) {
   if (g === "sg" && q.strain >= s.health.value && !strainItem) return warn("La tensión lo dejaría sin Salud.");
   if (!freeAct && !(await M.may(t, "otra", { power: true }))) return;
 
-  const parts = castParts(a, p), glove = a.prop("castPre"), wand = a.gear((i) => i.usable && i.system.props.castTwo)[0], auto = g === "sg" && a.gear((i) => i.usable && i.system.props.autoPower === q.slug)[0];
+  const parts = [...castParts(a, p), ...(via ? [[via.name, via.bonus]] : [])], glove = a.prop("castPre"), wand = a.gear((i) => i.usable && i.system.props.castTwo)[0], auto = g === "sg" && a.gear((i) => i.usable && i.system.props.autoPower === q.slug)[0];
   const pre = await ask(`${L.cast}: ${p.name}`, `<p>${esc(q.desc)}</p><p class="fg-need">${L.cn} <b>${q.cn}</b>${total(parts) ? ` · modificador <b>${sign(total(parts))}</b>` : ""}${g === "sg" ? ` · tensión <b>${q.strain}</b>` : ""} · ${catText(q.cats)}</p>
     ${parts.length ? `<p><small>${parts.map(([l, v]) => `${esc(l)} ${sign(v)}`).join(" · ")}</small></p>` : ""}
     <div class="fg-fields">${glove ? `<label class="chk"><input type="checkbox" name="glove"> ${esc(glove.name)}: +5</label>` : ""}${wand ? `<label class="chk"><input type="checkbox" name="wand"> ${esc(wand.name)}: dos dados</label>` : ""}${auto ? `<label class="chk"><input type="checkbox" name="auto"> ${esc(auto.name)}: activación automática</label>` : ""}
@@ -126,11 +129,12 @@ export async function castPower(t, p, { freeAct = false } = {}) {
   const times = a.fx("doubleCast") ? 2 : 1;
   for (let k = 0; k < times && tk(t.id); k++) {
     if (k) { target = needsTarget(u) ? await choose(t, u, q.cats, `${p.name}: segundo intento`) : null; if (needsTarget(u) && !target) break; }
-    await attempt(t, p, u, { parts, pre, target, extra, strain, glove, wand, autoItem: pre.auto ? auto : null, strainItem: pre.strain ? strainItem : null });
+    await attempt(t, p, u, { parts, pre, target, extra, strain, glove, wand, autoItem: pre.auto ? auto : null, strainItem: pre.strain ? strainItem : null, via });
   }
   const once = a.effectsOf.filter((e) => e.system.data.doubleCast || e.system.data.castNext);
   if (once.length) await delItems(a, once.map((e) => e.id));
   if (pre.pm === "despues" && tk(t.id) && !B.engaged(t).length) await powerMove(t);
+  return true;
 }
 const pickIn = async (t) => { const l = B.melee(t).filter((o) => o.id !== t.id); return pick("Arma oculta: blanco", l.map((o) => ({ value: { t: o, s: B.sight(B.posOf(t), o, { shooter: t }) }, label: nm(o), img: o.texture.src })), { g: "sg" }); };
 async function powerMove(t) {
@@ -185,6 +189,22 @@ async function pickOngoing(g, onlyLos) {
   if ((M.get().storm ?? 0) > 0 && !onlyLos) l.push({ value: { storm: true }, label: "Conjurar Tormenta (un lanzamiento)", hint: `−${M.get().storm}` });
   return l.length ? pick("¿Qué efecto cancelas?", l, { g }) : warn("No hay efectos que cancelar.");
 }
+/** Hechizos propios que su lanzador puede cancelar según su texto: cost = acción, gratis o entre turnos. */
+const FREE = { fg1: { runaExplosiva: "turno" }, fg2: { controlarAnimal: "accion", controlarConstructo: "accion", atarDemonio: "accion", controlarNoMuerto: "accion", controlMental: "turno", ojoMago: "turno", circuloProteccion: "turno", runaExplosiva: "turno", puente: "gratis" }, sg: { controlAnimal: "gratis", controlRobot: "gratis" } };
+export function ownOngoing(t) {
+  const a = t.actor, g = a.system.game, F = FREE[g], l = [];
+  if (a.type !== "caster") return l;
+  for (const o of B.figures()) for (const e of o.actor.effectsOf) if (F[e.system.key] && e.system.data.control && e.system.source === a.id) l.push({ v: { fig: o.id, id: e.id }, label: `${e.name} · ${nm(o)}`, img: e.img, cost: F[e.system.key] });
+  for (const p of B.pieces()) if (F[p.power] && p.caster === a.id) l.push({ v: { piece: p.doc.id }, label: POWER(g, p.power)?.name ?? p.key, cost: F[p.power] });
+  return l;
+}
+export async function releaseOwn(t) {
+  const m = M.get(), late = !M.on() || m.phase < 0, x = await pick("¿Qué hechizo propio cancelas?", ownOngoing(t).map((o) => ({ value: o, label: o.label, img: o.img, hint: { accion: "Gasta una acción", gratis: "Gratis", turno: late ? "Gratis, entre turnos" : "Solo al final del turno, antes de la iniciativa" }[o.cost], disabled: o.cost === "turno" && !late })), { g: t.actor.system.game });
+  if (!x || (x.cost === "accion" && !(await M.may(t, "otra")))) return;
+  if (x.cost === "accion") await M.spend(t, "otra");
+  await cancelOngoing(x.v);
+  await say({ actor: t.actor, title: "Hechizo cancelado", body: `<p>${esc(x.label)}</p>` });
+}
 async function cancelOngoing(v) {
   if (v.fig) { const o = tk(v.fig), e = o?.actor.items.get(v.id); if (!e) return; if (e.system.data.control) await up(o.actor, { "system.control": "" }); return delItems(o.actor, [e.id]); }
   if (v.piece) { const d = canvas.scene.drawings.get(v.piece); return d && delDrawing(d); }
@@ -203,7 +223,7 @@ async function attempt(t, p, u, c) {
   const wild = u.demon && die === 1;
   const post = async () => {
     const pool = g === "sg" ? 0 : a.gear((i) => i.system.props.pool && i.system.uses.value > 0).reduce((n, i) => n + i.system.uses.value, 0);
-    const hp = a.system.health.value, max = wild ? 0 : Math.min(R.maxEmpower({ game: g, raw: raw.raw, health: hp + pool, strain: c.strain, free: u.demon }), g === "sg" ? 99 : hp + pool);
+    const hp = a.system.health.value, max = wild || c.via?.noEffort ? 0 : Math.min(R.maxEmpower({ game: g, raw: raw.raw, health: hp + pool, strain: c.strain, free: u.demon }), g === "sg" ? 99 : hp + pool);
     const fail = raw.raw < q.cn, scrolls = a.gear((i) => i.system.kind === "pergamino" && i.system.props.spell === q.slug), pp = a.gear((i) => i.usable && i.system.props.powerPost?.[q.slug])[0], stone = a.prop("reroll"), fort = s.state.fortune;
     const useful = u.resist === "cast" || u.demon || u.tear || u.purge;
     if (!(fail && (max >= q.cn - raw.raw || scrolls.length || pp || stone)) && !(useful && max > 0 && !fail)) return null;
@@ -222,6 +242,7 @@ async function attempt(t, p, u, c) {
     break;
   }
   if (emp) { await A.payHealth(a, emp, { pool: g !== "sg" }); }
+  if (c.via && die === 1) await c.via.one?.();
   const res = scroll ? { total: g === "fg1" ? q.cn : 14, value: g === "fg1" ? q.cn : 14, ok: true, damage: 0, miss: 0 } : R.cast({ game: g, die, bonus: total(parts), cn: q.cn, empower: emp });
   if (scroll) await delItems(a, [scroll.id]);
   let body = `${line(a.name, die, [...parts, [g === "sg" ? "Esfuerzo" : "Potenciar", emp]], raw.raw + emp, res.ok ? "win" : "lose")}<p class="fg-tn">${L.cn} ${q.cn}: <b>${res.ok ? "éxito" : "fallo"}</b>${scroll ? " gracias al pergamino" : ""}</p>`;
@@ -432,13 +453,14 @@ async function fling(t, tg, u, c) {
 /* ───────── Pergaminos, pociones y objetos ───────── */
 export async function useItem(t, i) {
   const a = t.actor, g = a.system.game, q = i.system, auto = q.props.auto ?? {};
+  if (isActive(i)) return useActive(t, i);
   if (!i.usable) return warn("Ya está agotado.");
   if (q.kind === "pergamino") {
     if (a.type !== "caster") return warn("Solo los practicantes arcanos pueden usar pergaminos.");
     if (B.engaged(t).length) return warn("No puede hacerlo trabado en combate.");
     const P = POWER(g, q.props.spell);
     if (!/[LTPE]/.test(P.cats)) return warn("Ese hechizo solo se lanza fuera de la partida.");
-    const u = { ...P.auto, slug: P.slug };
+    const u = autoOf(P);
     if (!(await M.may(t, "otra", { power: true }))) return;
     const target = needsTarget(u) ? await choose(t, u, P.cats, P.name) : null;
     if (needsTarget(u) && !target) return;

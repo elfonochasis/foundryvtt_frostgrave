@@ -49,7 +49,7 @@ El botón **Guía** de la pestaña de actores abre `wiki/index.html`, que viaja 
 
 - **Aprender**: quince capítulos, de instalar a crear tus mapas, con capturas de cada ambientación.
 - **Datos**: todos los perfiles, hechizos, objetos, escenarios y tablas, con su página del manual. Cada uno se puede marcar como correcto o con error.
-- **Revisión**: avance, dudas del manual, lo que se resuelve a mano, pruebas pendientes y un informe para copiar.
+- **Revisión**: avance, dudas del manual, lo corregido, pruebas pendientes y un informe para copiar.
 
 ## Qué automatiza
 
@@ -101,7 +101,7 @@ Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,
 - **Pies Ligeros, Reflejos Rápidos y Maldición (1.ª ed.)**: la dificultad cambia entre el capítulo de magia y las cartas. Se usa la del capítulo.
 - **Lesiones permanentes (2.ª ed. y Stargrave)**: el 6 aparece en dos filas. Se lee como brazo aplastado.
 - **Casas embrujadas (2.ª ed.)**: el 17 aparece en dos filas. El espectro sale con 18-20.
-- **Anillo de transferencia (2.ª ed.)**: está en la tabla sin descripción, así que no tiene efecto automático.
+- **Anillo de transferencia (2.ª ed.)**: está en la tabla sin descripción, así que no tiene efecto. Todos los demás hechizos, poderes y objetos se resuelven solos.
 - **Sentrabot y Warbot (Stargrave)**: el manual no da el alcance de sus armas. Se usan 12″ y 24″.
 - **Escudo normal (Stargrave)**: está en la tabla de armaduras, pero el manual dice que no aporta nada. No se incluye.
 - **Empates de iniciativa**: se resuelven al azar en lugar de repetir la tirada.

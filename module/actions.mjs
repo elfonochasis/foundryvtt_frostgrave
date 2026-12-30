@@ -6,6 +6,7 @@ import * as B from "./board.mjs";
 import { ask, confirm, pick, say, d20, line, face, btn, warn, info, setting, CHAT, settle } from "./ui.mjs";
 import { up, addItems, delItems, delToken, spawn, askOwner, ANSWER, delDrawing, asGM } from "./socket.mjs";
 import * as M from "./match.mjs";
+import { beltStop, touchFake, reach } from "./special.mjs";
 
 const crits = (g) => g === "sg" || setting("crits");
 const member = (a) => a.type !== "creature";
@@ -14,8 +15,9 @@ export const tokenIn = (id) => canvas.scene.tokens.get(id) ?? null;
 /** Modificadores de zona: plaga de insectos ajena y agua profunda. */
 export function zoneMods(t) {
   const m = { fight: 0, shoot: 0, cast: 0 }, a = t.actor;
-  if (!a.fx("aura") && !["grande", "noMuerto", "constructo"].some((k) => a.has(k)))
-    for (const o of B.figures()) { const e = o.id !== t.id && o.actor.fx("aura"); if (e && B.gapOf(t, o) <= 1) { m.fight -= 4; m.shoot -= 4; if (a.system.game === "fg2") m.cast -= 2; break; } }
+  const two = a.system.game === "fg2", bite = (v) => (two ? Math.min(4, Math.max(0, v)) : 4); // la segunda edición no baja de +0 y deja inmunes a tres tipos
+  if (!a.fx("aura") && !(two && ["grande", "noMuerto", "constructo"].some((k) => a.has(k))))
+    for (const o of B.figures()) { const e = o.id !== t.id && o.actor.fx("aura"); if (e && B.gapOf(t, o) <= 1) { m.fight -= bite(a.system.eff.fight); m.shoot -= bite(a.system.eff.shoot); if (two) m.cast -= 2; break; } }
   if (!["anfibio", "acuatico", "volador", "etereo", "levita"].some((k) => a.has(k)) && inWater(t)) m.fight -= 2;
   return m;
 }
@@ -493,8 +495,10 @@ async function ward1(a, e) {
 }
 /** Recorre el camino resolviendo combates forzados, disparos sorpresa, runas y salida de la mesa. */
 export async function finishMove(t, path, { noForce = false, exit = true } = {}) {
-  const a = t.actor, A = B.posOf(t), pts = path.points ?? [A, path.end];
-  let stop = null;
+  const a = t.actor, A = B.posOf(t);
+  let pts = path.points ?? [A, path.end], stop = null;
+  const held = await beltStop(t, pts);
+  if (held) { pts = held; path = { ...path, points: held, end: held.at(-1), contact: false, off: false }; }
   if (!noForce && !path.contact) {
     for (const o of B.figures()) {
       if (o.id === t.id || !B.hostile(t, o) || !B.canForce(o) || (o.actor.has("pacifico") && o.actor.system.health.value >= o.actor.system.health.max) || blockedTarget(o, t)) continue;
@@ -524,11 +528,12 @@ export async function finishMove(t, path, { noForce = false, exit = true } = {})
     await shot(o, t, attackOf(o.actor, o.actor.guns[0]));
   }
   if (!tokenIn(t.id)) return;
+  await touchFake(t, real);
   if (inLava(t)) { const r = await hurt(t, 5, {}); await say({ actor: a, title: "¡Lava!", img: icon("small-fire"), body: `<p class="fg-dmg">${esc(nm(t))} pierde ${r.lost} de Salud y puede salir gratis al punto libre más cercano.</p>` }); if (!tokenIn(t.id)) return; }
   await mines(t, real);
   if (!noForce && !path.contact && !stop && a.side) {
-    const near = B.figures().filter((o) => o.actor.side && B.hostile(t, o) && B.canForce(o) && G.gap(A, B.posOf(o)) > 1 && G.firstNear(real, A.r, B.posOf(o), 1));
-    if (near.length) await say({ g: a.system.game, title: "¿Forzar combate?", body: `<p>${esc(nm(t))} ha pasado a 1″.</p>`, buttons: near.map((o) => btn("force", `${nm(o)} fuerza el combate`, { t: o.id, foe: t.id }, "crossed-swords")) });
+    const near = B.figures().filter((o) => o.actor.side && B.hostile(t, o) && B.canForce(o) && G.gap(A, B.posOf(o)) > reach(o) && G.firstNear(real, A.r, B.posOf(o), reach(o))).map((o) => ({ o, wire: !G.firstNear(real, A.r, B.posOf(o), 1) }));
+    if (near.length) await say({ g: a.system.game, title: "¿Forzar combate?", body: `<p>${esc(nm(t))} ha pasado a ${near.some((x) => !x.wire) ? 1 : 3}″.</p>`, buttons: near.map(({ o, wire }) => btn("force", `${nm(o)} fuerza el combate${wire ? " con el cable" : ""}`, { t: o.id, foe: t.id, wire: wire ? 1 : "" }, "crossed-swords")) });
   }
 }
 /** Efectos de entrar en combate: invisibilidad, aturdimiento, escudo psíquico, ilusiones. */
@@ -543,11 +548,13 @@ export async function contact(t) {
     if (x.actor.system.illusion && [t, ...foes].some((o) => o.id !== x.id && (o.actor.has("visionVerdadera") || (o.actor.fx("immune")?.system.data.immune ?? []).includes("belleza") && o.actor.effect("pClarividencia")))) await remove(x);
   }
 }
-CHAT.force = async (msg, { t, foe }) => {
+CHAT.force = async (msg, { t, foe, wire }) => {
   const a = tokenIn(t), b = tokenIn(foe);
   if (!a || !b) return settle(msg);
   if (!a.actor.isOwner) return warn("Solo puede decidirlo quien lleva esa figura.");
-  const p = B.posOf(b), q = B.posOf(a);
+  const p = B.posOf(b), q = B.posOf(a), cable = wire && a.actor.gear((i) => i.system.slug === "tGarfio" && i.usable)[0];
+  if (wire && !cable) return warn("Ya ha usado el cable con garfio.");
+  if (cable) await useOne(cable);
   await B.moveTo(a, G.toward(p, q, p.r + q.r + 0.02), { animate: true });
   await contact(a);
   await settle(msg, `${nm(a)} fuerza el combate`);
@@ -635,7 +642,7 @@ export async function unlocked(l, a, power = false) {
 }
 export async function take(t, l) {
   const a = t.actor, q = l.actor.system, first = !B.flag(l).taken, g = a.system.game, at = B.posOf(l);
-  await up(a, { "system.state.loot": [...a.system.state.loot, { kind: q.kind, name: l.actor.name, special: q.special }] });
+  await up(a, { "system.state.loot": [...a.system.state.loot, { kind: q.kind, name: l.actor.name, special: q.special, ...(B.flag(l).loot?.light ? { light: true } : {}) }] });
   await delToken(l);
   await delItems(a, a.effectsOf.filter((e) => e.system.data.invisible).map((e) => e.id));
   await say({ actor: a, title: `${nm(t)} recoge ${q.kind === "central" ? "el tesoro central" : q.kind === "datos" ? "los datos" : "el tesoro"}`, img: tokenArt("loot", q.kind) });

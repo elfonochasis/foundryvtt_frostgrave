@@ -4,8 +4,9 @@ import * as R from "./rules.mjs";
 import * as G from "./geometry.mjs";
 import * as B from "./board.mjs";
 import * as A from "./actions.mjs";
-import { checkEffects, castPower, useItem } from "./cast.mjs";
+import { checkEffects, castPower, useItem, ownOngoing, releaseOwn } from "./cast.mjs";
 import { ask, confirm, pick, say, d20, face, btn, warn, setting, CHAT, settle, theme } from "./ui.mjs";
+import { isActive } from "./special.mjs";
 import { ORDERS, orderOf, setOrder, runOrder, runOrders } from "./orders.mjs";
 import { up, asGM, delItems, delDrawing, delToken } from "./socket.mjs";
 
@@ -49,7 +50,7 @@ export const REMOTE = {
       const d = lootData(x.kind);
       let a = game.actors.find((q) => q.type === "loot" && q.system.kind === x.kind && q.getFlag(ID, "proto"));
       a ??= await Actor.create({ ...d, flags: { [ID]: { proto: true } } });
-      const td = (await a.getTokenDocument({ name: x.name ?? a.name, width: 0.8, height: 0.8, actorLink: false, flags: { [ID]: { taken: !!x.taken } } })).toObject();
+      const td = (await a.getTokenDocument({ name: x.name ?? a.name, width: 0.8, height: 0.8, actorLink: false, flags: { [ID]: { taken: !!x.taken, ...(x.light ? { loot: { light: true } } : {}) } } })).toObject();
       Object.assign(td, B.xyFor(td, B.clampTable(x, 0.4)));
       const [t] = await canvas.scene.createEmbeddedDocuments("Token", [td]);
       await t.actor.update({ "system.locked": !!x.locked, "system.lockTN": x.lockTN ?? 14, "system.special": x.special ?? "" });
@@ -57,6 +58,8 @@ export const REMOTE = {
     }
     return ids;
   },
+  markLoot: async (id, d) => { const t = tk(id); if (t?.actor?.type !== "loot") return; const { light, fake } = d; await t.update({ ...(light ? { [`flags.${ID}.loot`]: { ...(B.flag(t).loot ?? {}), light: true } } : {}), ...(fake ? { [`flags.${ID}.fake`]: true } : {}) }); },
+  removeLoot: async (id) => { const t = tk(id); if (t?.actor?.type === "loot") await t.delete(); },
   moveLoot: async (id, p) => { const t = tk(id); if (t?.actor?.type === "loot") await t.update(B.xyFor(t, p), { [ID]: true }); },
   putToken: async (actorId, p) => { const a = game.actors.get(actorId); if (!a?.isFigure || B.tokenOf(a)) return; const d = (await a.getTokenDocument({ hidden: false })).toObject(); Object.assign(d, B.xyFor(d, B.clampTable(p, d.width / 2))); await canvas.scene.createEmbeddedDocuments("Token", [d]); },
   recruit: async (data) => { const out = await Actor.createDocuments(data.map((d) => { const b = game.actors.get(d.system.band); return { ...d, ownership: b ? foundry.utils.deepClone(b.ownership) : { default: 0 }, folder: b?.folder?.id ?? null }; })); return out.map((a) => a.id); },
@@ -414,7 +417,8 @@ export const DO = {
   fight: (t) => A.fightAction(t), hand: (t) => A.fightHand(t), shoot: (t) => A.shootAction(t), reload: (t) => A.clearJam(t), loot: (t) => A.lootAction(t), drop: (t) => A.dropAction(t), fall: (t) => A.fallAction(t),
   sheet: (t) => t.actor.sheet.render(true),
   power: async (t) => { const g = t.actor.system.game, l = t.actor.powers.filter((p) => /[LTPE]/.test(p.system.cats)); const p = await pick(GAMES[g].cast, l.map((x) => ({ value: x, label: `${x.name} (${x.system.cn}+)`, img: x.img, hint: x.system.desc, disabled: x.system.forgotten })), { g, width: 520 }); if (p) await castPower(t, p); },
-  item: async (t) => { const g = t.actor.system.game, l = t.actor.gear((i) => i.usable && (i.system.kind === "pergamino" ? t.actor.type === "caster" : Object.keys(i.system.props.auto ?? {}).length && !i.system.props.pre)); if (!l.length) return warn("No lleva nada que pueda usar."); const i = await pick("Usar objeto", l.map((x) => ({ value: x, label: x.name, img: x.img, hint: x.system.desc })), { g }); if (i) await useItem(t, i); },
+  item: async (t) => { const g = t.actor.system.game, l = t.actor.gear((i) => i.usable && (i.system.kind === "pergamino" ? t.actor.type === "caster" : isActive(i) || (Object.keys(i.system.props.auto ?? {}).length && !i.system.props.pre))); if (!l.length) return warn("No lleva nada que pueda usar."); const i = await pick("Usar objeto", l.map((x) => ({ value: x, label: x.name, img: x.img, hint: x.system.desc })), { g }); if (i) await useItem(t, i); },
+  release: (t) => releaseOwn(t),
   stat: async (t) => { const g = t.actor.system.game, r = await ask("Tirada de característica", `<div class="fg-fields"><label>Característica <select name="s">${[["move", "Movimiento"], ["fight", "Combate"], ["shoot", "Disparo"], ["armour", "Armadura"], ["will", "Voluntad"], ["health", "Salud"]].map(([k, l]) => `<option value="${k}" ${k === "will" ? "selected" : ""}>${l}</option>`).join("")}</select></label><label>Número objetivo <input type="number" name="tn" value="14" min="1" max="40"></label><label>Modificador <input type="number" name="m" value="0"></label><label class="chk"><input type="checkbox" name="a"> Gasta una acción</label></div>`, { g, buttons: [["ok", "Tirar"], ["no", "Cancelar"]] }); if (r?.action !== "ok") return; if (r.a) { if (!(await may(t, "otra"))) return; await spend(t, "otra"); } const x = await A.statRoll(t.actor, r.s, r.tn, { parts: [["Modificador", r.m]] }); await say({ actor: t.actor, title: x.ok ? "Superada" : "Fallada", img: icon("dice-twenty-faces-twenty"), body: x.html, rolls: x.rolls }); },
 };
 let running = false;
@@ -463,6 +467,7 @@ export const draw = foundry.utils.debounce(() => {
   const can = here && !act && fresh(t) && own, btns = [];
   if (own && here && !s.role && a.side && orderOf(a) && (can || act) && !canActivate(t)) btns.push(B_("order1", ORDERS[orderOf(a)][0], ORDERS[orderOf(a)][1], { tip: `Cumplir la orden: ${ORDERS[orderOf(a)][2]}` }));
   if (can) btns.push(B_("activate", "Activar", "power-button", { cls: "go", off: !!canActivate(t) && !game.user.isGM, tip: canActivate(t) ?? "Activar esta figura" }));
+  if (own && ownOngoing(t).length) btns.push(B_("release", "Cancelar", "cross-mark", { tip: "Cancelar un hechizo o poder propio que siga activo" }));
   if (own && act) {
     if (!eng) { btns.push(B_("move", "Mover", "walking-boot", { tip: `Mover (${R.moveAllowance(s.eff.move, here ? s.act.moves : 0)}″)` })); if (!here || s.act.left === s.act.total) btns.push(B_("run", "¡Corre!", "run", { tip: "3″ sin penalizaciones; termina la activación" })); }
     if (eng) btns.push(B_("fight", "Combatir", "crossed-swords", { cls: "hot" }));

@@ -87,7 +87,7 @@ const P = [
   ["muroHolo", "Muro holográfico", "Holographic Wall", 10, 1, "L", "Holograma de 6″ × 3″ que corta la visión pero se atraviesa. Desde el turno siguiente, al final de cada turno desaparece con 1-4.", { place: { key: "holo", shape: "line", l: 6, w: 0.3, block: true, end: { when: "fin", max: 4, skip: 1 } } }],
   ["sanguijuela", "Sanguijuela vital", "Life Leach", 10, 0, "L", "El blanco tira Voluntad (NO 15) o pierde 3 de Salud, que recupera el activador. No afecta a robots. Un tripulante propio abandona la hoja.", { resist: 15, drain: 3, not: ["robot"] }, true],
   ["elevar", "Elevar", "Lift", 10, 0, "L", "Mueve 6″ a un tripulante visible en cualquier dirección. Cae sin daño y no actúa más este turno.", { move: { d: 6, endAct: true }, who: "ally" }, true],
-  ["trance", "Trance místico", "Mystic Trance", 8, 0, "B", "Usa otro de sus poderes antes de la primera iniciativa, si no apunta a un enemigo ni a un punto de la mesa.", { note: true }],
+  ["trance", "Trance místico", "Mystic Trance", 8, 0, "B", "Usa otro de sus poderes antes de la primera iniciativa, si no apunta a un enemigo ni a un punto de la mesa.", { trance: true }],
   ["sobrecarga", "Sobrecarga", "Power Spike", 8, 1, "P", "Su próximo disparo con carabina, pistola o escopeta causa +3 de daño.", { eff: { shotNext: 3 } }],
   ["fuegoPsionico", "Fuego psiónico", "Psionic Fire", 10, 1, "P", "Dos plantillas de lanzallamas que no se solapen: ataque de lanzallamas de +3 a toda figura tocada, una vez.", { flames: 2, b: 3 }, true],
   ["atraer", "Atraer", "Pull", 12, 1, "L", "El blanco tira Voluntad (NO 16) o lo mueves hasta 6″ en horizontal, sin pasar obstáculos de más de ½″.", { resist: 16, move: { d: 6 }, who: "any" }, true],

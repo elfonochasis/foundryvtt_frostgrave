@@ -77,8 +77,10 @@ const GUIA = [
     <p>Los efectos que duran quedan en la ficha y en la mesa: muros, niebla, runas, criaturas invocadas. Se retiran solos cuando toca.</p>
     <h2>Fuera de la partida</h2>
     <p>Los ${G.powers.toLowerCase()} marcados <b>Antes de la partida</b> o <b>Tras la partida</b> se lanzan desde la hoja de ${G.band.toLowerCase()}, en las pestañas Antes y Después.</p>
-    <h2>Los que se resuelven a mano</h2>
-    <p>Unos pocos solo hacen la tirada, porque su efecto depende de lo que decidáis en la mesa. Están marcados con <b>A mano</b> en la <a href="#${G.key}-datos-poderes">lista de ${G.powers.toLowerCase()}</a>.</p>` },
+    ${sg ? "" : "<p>Un pergamino de un hechizo de antes o de después se usa desde la bóveda. Si conoces el hechizo y fallas, el sistema te ofrece gastarlo.</p>"}
+    <h2>Los que piden algo más</h2>
+    ${sg ? fila(["Poder u objeto", "Cómo se usa"], [["Trance místico", "En Antes. Si sale bien, eliges otro poder y se tira en el momento"], ["Parche, virus, lanzagarfios, cargador, inversor y distorsionador", "Con el botón <b>Objeto</b> de la barra o <b>Usar</b> en la ficha"], ["Cable con garfio", "Cuando un enemigo pasa a 3″, el chat ofrece forzar el combate"], ["Jaula para arma", "Desde la bodega: eliges el arma"], ["Taquilla de armas", "Al pulsar <b>Preparar</b> eliges soldado y arma"]]) : fila(["Hechizo u objeto", "Cómo se usa"], [...(G.key === "fg1" ? [["Revelar Secreto y Oro de los Tontos", "Al lanzarlos, el chat ofrece <b>Colocar el tesoro</b>. Hazlo con la banda ya desplegada"], ["Cinto repelente", "Los animales tiran Voluntad solos al acercarse a 3″"]] : [["Revelar Secreto", "Al abrir un tesoro, el sistema ofrece tirar otra vez y elegir"], ["Poción de preservación", "Desde la bóveda. La ficha muestra las partidas que quedan"]]), ["Imbuir Encantamiento", "En Después. Eliges el arma o armadura y la pieza mágica va a la bóveda"], ["Trascendencia", "Con los ocho hechizos de tu escuela, usa desde la bóveda un grimorio encontrado de ella"]])}
+    <p>El botón <b>Cancelar</b> de la barra retira los ${G.powers.toLowerCase()} propios que su texto permite cancelar.</p>` },
   { id: "tesoro", t: "Tesoros", ts: "Botín", c: "Tesoros", cs: "Botín", q: "Todos", x: "Cogerlo es fácil. Sacarlo de la mesa, no tanto.", h: (G, f, sg) => `
     <p>Junto a un contador y sin enemigos a 1″, pulsa <b>${sg ? "Desbloquear" : "Recoger"}</b> o ${k("Mayús", "R")}.</p>
     ${sg ? `<p>El botín está cerrado. Se abre con una tirada de Voluntad (NO 14). El deck suma +6 en el botín de datos y las ganzúas, +6 en el físico. Una vez abierto, otra acción lo recoge.</p>` : ""}
@@ -135,17 +137,20 @@ const DUDAS = [
   ["Ha salido un aviso rojo de error", "Pulsa F12, copia la primera línea que empieza por «Frostgrave» y envíala con Ajustes → Soporte."],
 ];
 const HALLAZGOS = {
-  corregidos: [["sg", "Hoja del vacío", "El manual prohíbe usar armas de más de un hueco mientras está activa. Faltaba en el texto y en las reglas. Ya se aplica."], ["fg1 fg2 sg", "Texto de las armas especiales", "La pistola de alcance 14″ decía 10″, y ninguna explicaba su mejora. Solo fallaba el texto: la partida usaba el valor bueno."]],
+  corregidos: [["sg", "Hoja del vacío", "El manual prohíbe usar armas de más de un hueco mientras está activa. Faltaba en el texto y en las reglas. Ya se aplica."], ["fg1 fg2 sg", "Texto de las armas especiales", "La pistola de alcance 14″ decía 10″, y ninguna explicaba su mejora. Solo fallaba el texto: la partida usaba el valor bueno."],
+    ["fg1 fg2", "Pergaminos de antes y después de la partida", "No se podían usar en ningún sitio. Ahora se usan desde la bóveda."],
+    ["fg1 fg2 sg", "Hechizos y poderes personales", "Dejaban elegir a un aliado en contacto. Ahora solo afectan a quien los lanza."],
+    ["fg1 fg2", "Plaga de Insectos", "En la primera edición afecta a todos, sin inmunes. En la segunda no baja de +0 a los que están cerca."],
+    ["fg1 fg2", "Bola Elemental", "Solo admite enemigos y no apunta a quien esté tapado en parte por otra figura."],
+    ["fg2", "Posesión", "Ya no se puede lanzar sobre mago, aprendiz ni demonios."],
+    ["fg2", "Petrificar", "Impide de verdad lanzar Saltar sobre el blanco."],
+    ["fg2", "Animar Constructo", "Uno grande cuenta para el máximo de especialistas."],
+    ["fg1 fg2 sg", "Cancelar hechizos propios", "El texto lo permitía, pero faltaba el botón."],
+    ["fg2 sg", "Cuatro escenarios", "Los respiraderos, La mina celeste, La valla rota y El buque de guerra a la deriva tenían reglas menores sin citar."]],
   mano: [
-    ["fg1 fg2", "Revelar Secreto, Imbuir Encantamiento", "Hacen la tirada. El efecto lo aplicáis vosotros."],
-    ["fg1", "Oro de los Tontos", "Hace la tirada. Coloca el contador falso a mano."],
-    ["fg1", "Cinto repelente de bestias", "Los animales no tiran Voluntad solos al acercarse."],
-    ["fg2", "Poción de preservación", "La cuenta de cinco partidas se lleva a mano."],
-    ["sg", "Trance místico", "Hace la tirada. Después usas el otro poder con normalidad."],
-    ["sg", "Cargador en caliente, lanzagarfios y cable con garfio", "Solo muestran su texto."],
-    ["sg", "Inversor de polaridad y distorsionador de realidad", "No ofrecen solos el intento de Cancelar poder."],
-    ["sg", "Jaula para arma, virus de datos y parche antigravedad", "Aplica el efecto desde la hoja del arma o del contador."],
-    ["sg", "Taquilla de armas", "Suma a mano el +1 al daño del arma elegida."],
+    ["fg1 fg2 sg", "Interacciones propias de un escenario", "Beber del pozo, abrir una puerta o caer por un agujero. La regla está en la mesa de guerra y la tirada, en el botón Tirada."],
+    ["fg1 fg2 sg", "Experiencia del escenario", "Se añade en la pestaña Después."],
+    ["fg2", "Anillo de transferencia", "El manual no dice qué hace."],
   ],
   lecturas: [
     ["fg1", "Resplandor", "El texto da el +3 al blanco contra disparos. Se aplica tal cual, aunque parece al revés."],

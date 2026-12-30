@@ -4,6 +4,7 @@ import * as R from "./rules.mjs";
 import { ask, confirm, pick, say, d20, line, face, warn, setting } from "./ui.mjs";
 import { up, addItems, delItems, asGM } from "./socket.mjs";
 import { castParts, effectItem, giveEffect } from "./cast.mjs";
+import { embedOptions, embed, offerLoot, locker, trance, preserve, cage, canTranscend, transcend } from "./special.mjs";
 
 const L = (b) => GAMES[b.system.game];
 const has = (b, k) => b.system.upgrades.includes(k);
@@ -36,6 +37,7 @@ export const statLine = (s) => Object.entries(STAT).map(([k, [l]]) => `${l} ${["
 export async function hireSecond(b) {
   const g = b.system.game, G = L(b), lead = b.leader;
   if (b.second) return warn(`Ya hay ${G.second.toLowerCase()}.`);
+  if (b.members.some((m) => m.system.role === "segundo" && m.system.camp.preserved)) return warn("No puede contratar a otro mientras conserve al anterior.");
   if (!lead) return warn(`Falta el ${G.leader.toLowerCase()}.`);
   if (g === "sg") { const { CreatorApp } = await import("./creator.mjs"); return CreatorApp.second(b); }
   const cost = R.apprenticeCost(g, lead.system.level);
@@ -112,7 +114,7 @@ export async function stash(b, i) {
   const m = i.parent, o = i.toObject();
   delete o._id;
   if (i.system.standard) return warn("Es su equipo habitual.");
-  if (o.system.magic || ["pocion", "pergamino"].includes(o.system.kind)) { if (o.system.weapon.quiver !== undefined || CAT[o.system.game]) o.system.slots = TREASURES[o.system.game][o.system.slug]?.system.slots ?? o.system.slots; await vault(b, [o]); }
+  if (o.system.magic || o.system.props.caged || ["pocion", "pergamino"].includes(o.system.kind)) { if (o.system.weapon.quiver !== undefined || CAT[o.system.game]) o.system.slots = TREASURES[o.system.game][o.system.slug]?.system.slots ?? o.system.slots; await vault(b, [o]); }
   const old = m.items.find((x) => x.system.standard && !x.system.equipped && x.system.base === o.system.base);
   if (old) await old.update({ "system.equipped": true });
   await i.delete();
@@ -155,26 +157,31 @@ export async function prepare(b) {
     u["system.health.value"] = Math.max(1, hp);
     await m.update(u);
   }
-  await b.update({ "system.gold": gold, "system.last": { ...b.system.last, prep: true, cast: [], scope: false } });
+  const armed = await locker(b);
+  if (armed) notes.push(armed);
+  await b.update({ "system.gold": gold, "system.last": { ...b.system.last, prep: true, cast: [], scope: false, reveal: 0, secret: false } });
   await say({ actor: b, title: `${b.name} se prepara`, img: b.img, body: notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "<p>Todos a punto.</p>" });
 }
 /** Hechizos y poderes fuera de la partida: una vez por figura y hechizo, sin potenciar ni sufrir daño. */
-export async function outCast(b, a, p, when) {
+export async function outCast(b, a, p, when, scroll = null) {
   const g = b.system.game, q = p.system, P = POWER(g, q.slug), u = P.auto, key = `${a.id}-${q.slug}-${when}`, G = L(b);
-  if ((b.system.last.cast ?? []).includes(key)) return warn(`${a.name} ya lo ha intentado.`);
+  if (!scroll && (b.system.last.cast ?? []).includes(key)) return warn(`${a.name} ya lo ha intentado.`);
   if (u.leaderOnly && a.system.role !== "lider") return warn(`Solo puede usarlo el ${G.leader.toLowerCase()}.`);
   if (["absorber"].includes(q.slug) && a.system.state.out) return warn("No puede si quedó con Salud 0.");
   if (when === "A" && !alive(a)) return warn("Ha muerto.");
   const parts = castParts(a, p, { out: true });
+  if (u.reveal1 && b.system.last.secret) return warn("Solo un tesoro adicional por banda y partida.");
   let choice = null, extra = 0;
+  if (u.embed) { const l = embedOptions(b, a); if (!l.length) return warn("No queda ningún arma ni armadura encantada que fijar."); choice = await pick(p.name, l, { g, width: 520 }); if (!choice) return; }
   const members = b.members.filter(alive);
-  if (u.recruit) { choice = await pick(p.name, u.recruit.map((k, i) => ({ value: k, label: CREATURE(g, k).name, img: icon(CREATURE(g, k).img), hint: `${statLine(CREATURE(g, k).stats)}${u.pen?.[i] ? ` · ${u.pen[i]} a la tirada` : ""}` })), { g }); if (!choice) return; extra = u.pen?.[u.recruit.indexOf(choice)] ?? 0; const h = headcount(b); if (h.n >= h.max && !(choice === "lobo" && has(b, "perrera"))) return warn("No queda sitio en la banda."); if (q.slug === "companeroAnimal" && members.some((m) => m.getFlag(ID, "companion") === a.id)) return warn("Ya tiene un compañero animal."); }
+  if (u.recruit) { choice = await pick(p.name, u.recruit.map((k, i) => ({ value: k, label: CREATURE(g, k).name, img: icon(CREATURE(g, k).img), hint: `${statLine(CREATURE(g, k).stats)}${u.pen?.[i] ? ` · ${u.pen[i]} a la tirada` : ""}` })), { g }); if (!choice) return; extra = u.pen?.[u.recruit.indexOf(choice)] ?? 0; const h = headcount(b); if (h.n >= h.max && !(choice === "lobo" && has(b, "perrera"))) return warn("No queda sitio en la banda.");
+    if (g === "fg2" && choice === "constructoG" && h.spec >= h.specMax) return warn("Los constructos grandes son especialistas y ya hay el máximo."); if (q.slug === "companeroAnimal" && members.some((m) => m.getFlag(ID, "companion") === a.id)) return warn("Ya tiene un compañero animal."); }
   if (u.brew) { const l = Object.values(TREASURES[g]).filter((x) => x.system.kind === "pocion" && x.system.slug !== (g === "fg1" ? "pVida" : "") && (!x.system.props.greater || a.system.role === "lider")); choice = await pick(p.name, l.map((x) => ({ value: x, label: x.name, img: x.img, hint: `${x.system.desc}${x.system.props.greater ? ` · mayor: −4 y ${x.system.props.ingredients} CO en ingredientes` : ""}`, disabled: x.system.props.greater && x.system.props.ingredients > b.system.gold })), { g, width: 540 }); if (!choice) return; if (choice.system.props.greater) { extra = -4; if (!(await pay(b, choice.system.props.ingredients))) return; } }
   if (u.scroll) { const known = a.powers.map((x) => x.system.slug), gr = g === "fg2" ? b.items.filter((i) => i.system.kind === "grimorio").map((i) => i.system.props.spell) : []; choice = await pick(p.name, [...new Set([...known, ...gr])].map((k) => ({ value: k, label: POWER(g, k).name })), { g }); if (!choice) return; }
   if (u.grimoire) { choice = await pick(p.name, a.powers.filter((x) => x.system.slug !== "crearGrimorio").map((x) => ({ value: x, label: `${x.name} (${x.system.cn}+)` })), { g }); if (!choice) return; }
   if (u.cure) {
-    const inj = members.filter((m) => m.items.some((i) => i.type === "injury")), dead = b.members.filter((m) => m.system.camp.fate === "muerto" && m.system.camp.diedNow), hurt = members.filter((m) => m.system.camp.miss || m.system.camp.half);
-    const o = u.cure === "life" ? dead.map((m) => ({ value: { m, k: "vida" }, label: m.name, img: m.img, hint: "Devolver a la vida" })) : u.cure === "one" ? inj.flatMap((m) => [...new Set(m.items.filter((i) => i.type === "injury").map((i) => i.system.slug))].map((k) => ({ value: { m, k: "una", s: k }, label: `${m.name}: ${m.items.find((i) => i.system.slug === k).name}`, img: m.img }))) : [...inj.map((m) => ({ value: { m, k: "todas" }, label: m.name, img: m.img, hint: "Curar todas sus lesiones" })), ...hurt.map((m) => ({ value: { m, k: "grave" }, label: m.name, img: m.img, hint: "Curar su herida grave" })), ...dead.map((m) => ({ value: { m, k: "vida" }, label: m.name, img: m.img, hint: "Resucitar (−4)" }))];
+    const inj = members.filter((m) => m.items.some((i) => i.type === "injury")), dead = b.members.filter((m) => m.system.camp.fate === "muerto" && (m.system.camp.diedNow || m.system.camp.preserved)), hurt = members.filter((m) => m.system.camp.miss || m.system.camp.half);
+    const o = u.cure === "life" ? dead.map((m) => ({ value: { m, k: "vida" }, label: m.name, img: m.img, hint: "Devolver a la vida" })) : u.cure === "one" ? inj.flatMap((m) => [...new Set(m.items.filter((i) => i.type === "injury").map((i) => i.system.slug))].map((k) => ({ value: { m, k: "una", s: k }, label: `${m.name}: ${m.items.find((i) => i.system.slug === k).name}`, img: m.img }))) : [...inj.map((m) => ({ value: { m, k: "todas" }, label: m.name, img: m.img, hint: "Curar todas sus lesiones" })), ...hurt.map((m) => ({ value: { m, k: "grave" }, label: m.name, img: m.img, hint: "Curar su herida grave" })), ...(scroll ? [] : dead.map((m) => ({ value: { m, k: "vida" }, label: m.name, img: m.img, hint: "Resucitar (−4)" })))];
     if (!o.length) return warn("No hay nadie a quien curar.");
     choice = await pick(p.name, o, { g });
     if (!choice) return;
@@ -188,12 +195,19 @@ export async function outCast(b, a, p, when) {
   if (u.haggle) { choice = true; }
   if (extra) parts.push(["Dificultad adicional", extra]);
   const roll = async (cn, ps) => { const r = await d20(g); return { r, ...R.cast({ game: g, die: r.fgDie, bonus: ps.reduce((n, [, v]) => n + v, 0), cn }) }; };
-  const x = await roll(q.cn, parts), rolls = [x.r];
-  let ok = x.ok, body = `${line(a.name, x.r.fgDie, parts, x.raw, ok ? "win" : "lose")}<p class="fg-tn">${G.cn} ${q.cn}: <b>${ok ? "éxito" : "fallo"}</b></p>`;
-  if (ok && u.grimoire) { const y = await roll(choice.system.cn, castParts(a, choice, { out: true })); rolls.push(y.r); ok = y.ok; body += `${line(choice.name, y.r.fgDie, castParts(a, choice, { out: true }), y.raw, ok ? "win" : "lose")}<p class="fg-tn">${G.cn} ${choice.system.cn}: <b>${ok ? "éxito" : "fallo"}</b></p>`; }
-  await b.update({ "system.last": { ...b.system.last, cast: [...(b.system.last.cast ?? []), key] } });
+  const x = scroll ? null : await roll(q.cn, parts), rolls = x ? [x.r] : [];
+  let ok = x?.ok ?? true, body = x ? `${line(a.name, x.r.fgDie, parts, x.raw, ok ? "win" : "lose")}<p class="fg-tn">${G.cn} ${q.cn}: <b>${ok ? "éxito" : "fallo"}</b></p>` : `<p class="fg-tn">Lanzamiento automático con el pergamino</p>`;
+  const spare = !ok && choice?.k !== "vida" && [...a.items, ...b.items].find((i) => i.type === "gear" && i.system.kind === "pergamino" && i.system.props.spell === q.slug);
+  if (spare && (await confirm(`${p.name} falla`, "¿Gastar su pergamino para que tenga éxito?", { g }))) { await spare.delete(); ok = true; body += "<p>El pergamino lo salva.</p>"; }
+  if (ok && (u.grimoire || choice?.cast)) { const E = u.grimoire ? choice : choice.cast, y = await roll(E.system.cn, castParts(a, E, { out: true })); rolls.push(y.r); ok = y.ok; body += `${line(E.name, y.r.fgDie, castParts(a, E, { out: true }), y.raw, ok ? "win" : "lose")}<p class="fg-tn">${G.cn} ${E.system.cn}: <b>${ok ? "éxito" : "fallo"}</b></p>`; }
+  if (scroll) await scroll.delete(); else await b.update({ "system.last": { ...b.system.last, cast: [...(b.system.last.cast ?? []), key] } });
   await say({ actor: a, title: ok ? p.name : `${p.name} falla`, img: p.img, tone: ok ? "spell" : "fizzle", body: `${body}${ok ? `<p>${esc(q.desc)}</p>` : ""}`, rolls });
   if (!ok) return;
+  if (u.embed) return say({ actor: a, title: `${await embed(b, choice)}: encantamiento permanente`, img: p.img, body: `<p>${choice.i.system?.standard ? `La pieza queda en la ${G.stash.toLowerCase()} y ${esc(choice.m.name)} repone su equipo.` : "Ya es un objeto mágico."}</p>` });
+  if (u.reveal1 || u.fools) { if (u.reveal1) await b.update({ "system.last": { ...b.system.last, secret: true } }); return offerLoot(b, a, p); }
+  if (u.reveal2) return b.update({ "system.last": { ...b.system.last, reveal: (b.system.last.reveal ?? 0) + 1 } });
+  if (u.trance) return trance(b, a);
+  if (u.win) return say({ actor: a, title: `${a.name} trasciende y gana la campaña`, img: p.img, tone: "loot", body: "<p>Decidid entre todos si la campaña termina aquí o si los demás siguen buscando el secreto.</p>" });
   if (u.recruit) { const [id] = await recruit([{ ...withWill(creatureData(g, choice, { band: b.id }), u.will ?? 0), flags: { [ID]: { companion: q.slug === "companeroAnimal" ? a.id : "" } } }]); return id; }
   if (u.brew) return vault(b, [structuredClone(choice)]);
   if (u.scroll) return vault(b, [spellDoc(g, "pergamino", choice)]);
@@ -222,7 +236,7 @@ export async function tuneGun(b) {
 }
 const withWill = (d, n) => { d.system.base.will += n; return d; };
 async function cure({ m, k, s }) {
-  if (k === "vida") return m.update({ "system.camp": { fate: "", miss: 0, half: false, diedNow: false } });
+  if (k === "vida") return m.update({ "system.camp": { fate: "", miss: 0, half: false, diedNow: false, preserved: 0 } });
   if (k === "grave") return m.update({ "system.camp.miss": 0, "system.camp.half": false, "system.camp.fate": "" });
   const ids = m.items.filter((i) => i.type === "injury" && (k === "todas" || i.system.slug === s)).map((i) => i.id);
   return m.deleteEmbeddedDocuments("Item", ids);
@@ -343,9 +357,15 @@ export async function rollTreasure(b, n) {
   if (!x || x.done) return;
   const rolls = [], notes = [], kind = x.kind === "datos" ? "datos" : "fisico", first = async () => { const r = await d20(g); rolls.push(r); return r.fgDie; };
   let d = await first(), row = treasureRow(g, d, kind);
-  const twice = (g === "fg2" && x.kind === "central") || x.reveal;
+  const twice = g === "fg2" && x.kind === "central";
+  if (!twice && b.system.last.reveal > 0 && (await confirm("Revelar Secreto", `Ha salido un <b>${d}</b>: ${esc(rowText(g, row))}. ¿Gastar un Revelar Secreto para tirar otra vez y elegir?`, { g }))) {
+    await b.update({ "system.last": { ...b.system.last, reveal: b.system.last.reveal - 1 } });
+    const e = await first(), other = treasureRow(g, e, kind);
+    if (await pick("¿Con cuál te quedas?", [{ value: 0, label: `${d}: ${rowText(g, row)}` }, { value: 1, label: `${e}: ${rowText(g, other)}` }], { g })) { d = e; row = other; }
+  }
   if (twice && (await confirm(x.name, `Ha salido un <b>${d}</b>: ${esc(rowText(g, row))}. ¿Repetir la tirada y quedarte con el segundo resultado?`, { g }))) { d = await first(); row = treasureRow(g, d, kind); }
   const o = await open(g, row, kind, rolls, notes);
+  for (const q of o.docs) if (q.system.kind === "grimorio") q.system.props.found = true;
   if (o.gold) await b.update({ "system.gold": b.system.gold + o.gold });
   if (o.docs.length) await vault(b, o.docs);
   const got = [o.gold ? `${o.gold} ${G.cur}` : "", ...o.docs.map((q) => q.name)].filter(Boolean);
@@ -367,7 +387,7 @@ export async function baseRoll(b) {
     if (t === null) { const q = await d20(g); rolls.push(q); row = treasureRow(g, q.fgDie); } else if (t) { txt = `+${t} CO.`; await b.update({ "system.gold": b.system.gold + t }); }
     if (d === 1 && g === "fg1") { const m = await pick("Trampa mágica: ¿quién resulta herido?", b.members.filter(alive).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (m) await m.update({ "system.camp.miss": 1 }); txt = `Una trampa hiere a ${m?.name ?? "alguien"}: se pierde la próxima partida.`; }
   }
-  if (row) { const o = await open(g, row, "", rolls, []); if (o.gold) await b.update({ "system.gold": b.system.gold + o.gold }); if (o.docs.length) await vault(b, o.docs); txt = [o.gold && `${o.gold} CO`, ...o.docs.map((x) => x.name)].filter(Boolean).join(", "); }
+  if (row) { const o = await open(g, row, "", rolls, []); for (const q of o.docs) if (q.system.kind === "grimorio") q.system.props.found = true; if (o.gold) await b.update({ "system.gold": b.system.gold + o.gold }); if (o.docs.length) await vault(b, o.docs); txt = [o.gold && `${o.gold} CO`, ...o.docs.map((x) => x.name)].filter(Boolean).join(", "); }
   await mark();
   await say({ actor: b, title: CAT[g].bases.find((x) => x.slug === b.system.base).name, sub: "Tirada de la base", rolls, img: icon("tavern-sign"), body: `${face(d)}<p>${esc(txt)}</p>` });
 }
@@ -376,6 +396,10 @@ export async function closeGame(b) {
   const pend = b.members.filter((m) => m.system.state.out && !m.system.camp.fate && !m.system.temp), left = b.system.secured.filter((x) => !x.done).length;
   if ((pend.length || left || !b.system.last.xp) && !(await confirm("Cerrar la partida", `${[pend.length && `${pend.length} sin tirar supervivencia`, left && `${left} ${L(b).loot.toLowerCase()} por abrir`, !b.system.last.xp && "la experiencia sin cobrar"].filter(Boolean).join(", ")}. ¿Cerrar igualmente?`, { g: b.system.game }))) return;
   for (const m of b.members) {
+    const left_ = m.system.camp.preserved, one = m.items.filter((i) => i.system.props?.oneGame).map((i) => i.id);
+    if (one.length) await m.deleteEmbeddedDocuments("Item", one);
+    if (m.system.camp.fate === "muerto" && left_ > 1) { await m.update({ "system.camp.preserved": left_ - 1, "system.camp.diedNow": false }); continue; }
+    if (m.system.camp.fate === "muerto" && left_ === 1) { await say({ actor: b, title: `${m.name} se pierde para siempre`, img: icon("death-skull"), body: "<p>Han pasado las cinco partidas de la poción de preservación.</p>" }); await m.delete(); continue; }
     if (m.system.temp || (m.system.camp.fate === "muerto" && !m.system.role) || m.system.control === "salvaje") { await m.delete(); continue; }
     if (m.system.camp.fate === "muerto") continue;
     const missed = m.system.camp.miss && !m.system.camp.diedNow && (m.system.camp.improved ?? []).includes("ausente");
@@ -457,7 +481,16 @@ export async function useVault(b, i) {
   if (i.system.kind === "informacion") { if (await confirm("Información", "¿Cambiarla por 20 puntos de experiencia?", { g })) { await i.delete(); await b.update({ "system.xp": b.system.xp + 20 }); } return; }
   if (k === "pSuenos") { const w = b.leader, r = await d20(g), out = R.statRoll({ game: g, die: r.fgDie, bonus: w.system.eff.will, tn: 12 }); await i.delete(); await b.update({ "system.bonus": out.ok ? b.system.bonus : [...b.system.bonus, { label: "Pesadillas", xp: -30 }], ...(out.ok ? { "system.xp": b.system.xp + 50 } : {}) }); return say({ actor: w, title: out.ok ? "Sueños reveladores: +50" : "Pesadillas: −30", img: i.img, rolls: [r], body: line(w.name, r.fgDie, [["Voluntad", w.system.eff.will]], out.total, out.ok ? "win" : "lose") }); }
   if (k === "pAceite") { const m = await pick(i.name, members.filter((x) => x.has("constructo") && !x.system.state.oiled).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (!m) return warn("No hay constructos a los que aplicarlo."); await m.update({ "system.base.move": m.system.base.move + 1, "system.state.oiled": true }); return spend(); }
-  if (k === "pVida") { const m = await pick(i.name, b.members.filter((x) => x.system.camp.fate === "muerto" && x.system.camp.diedNow).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (!m) return warn("Nadie ha muerto en la última partida."); await cure({ m, k: "vida" }); return spend(); }
+  if (i.system.kind === "pergamino") {
+    const P = POWER(g, i.system.props.spell), when = b.system.stage ? "A" : "B";
+    if (!P.cats.includes(when)) return warn(`${P.name} ${/[AB]/.test(P.cats) ? `solo se lanza ${when === "A" ? "antes" : "después"} de la partida` : "se lanza en la mesa: dáselo a un practicante arcano"}.`);
+    const w = await pick(i.name, [b.leader, b.second].filter((m) => m && !(P.auto.leaderOnly && m.system.role !== "lider")).map((m) => ({ value: m, label: m.name, img: m.img })), { g });
+    return w && outCast(b, w, powerData(g, P.slug, { own: w.system.school }), when, i);
+  }
+  if (k === "pPreservacion") return (await preserve(b, i)) && spend();
+  if (k === "tJaula") return (await cage(b)) && spend();
+  if (canTranscend(b, i)) return transcend(b, i);
+  if (k === "pVida") { const m = await pick(i.name, b.members.filter((x) => x.system.camp.fate === "muerto" && (x.system.camp.diedNow || x.system.camp.preserved)).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (!m) return warn("No hay nadie a quien devolver la vida."); await cure({ m, k: "vida" }); return spend(); }
   if (k === "pRestauracion") { const m = await pick(i.name, members.filter((x) => x.items.some((y) => y.type === "injury")).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (!m) return warn("Nadie tiene lesiones permanentes."); await cure({ m, k: "todas" }); return spend(); }
   if (k === "tDrogas") { const m = await pick(i.name, members.filter((x) => !x.has("robot") && !x.has("animal")).map((x) => ({ value: x, label: x.name, img: x.img })), { g }); if (!m) return; await giveEffect(m, effectItem(g, "tDrogas", { name: i.name, img: i.img, mods: { fight: 1, will: -1 }, data: { pre: true } })); return spend(); }
   return warn(`${i.name}: ${i.system.desc}`);

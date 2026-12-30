@@ -119,17 +119,18 @@ export function sight(from, target, { shooter = null, game: g = "fg2", limit = 9
     else if (hits[2] || n >= 3) inter++;
   }
   lines.forEach((l, i) => (cut[i] ||= wallHit(from, l)));
-  let figs = 0, blockedBy = null;
+  let figs = 0, blockedBy = null, hid = false;
   for (const o of figures()) {
     if (o.id === target.id || o.id === shooter?.id || ignore.includes(o.id)) continue;
     const q = posOf(o);
+    if (G.dist(from, q) < d && [-1, 0, 1].some((f) => G.segDist(q, from, { x: T.x + nx * f * T.r, y: T.y + ny * f * T.r }) < q.r)) hid = true;
     if (G.dist(from, q) >= d || G.segDist(q, from, T) > q.r * 0.8) continue;
     if (g === "sg" && shooter && hostile(shooter, o) && hostile(shooter, target)) blockedBy ??= o.name;
     if (G.gap(q, T) <= 0.15) cover = Math.max(cover, 2); else if (G.gap(q, me) > 0.15 || !shooter) figs++;
   }
   const camo = target.actor.fx("camo") || target.actor.has("camaleon") ? 12 : 99;
   const clear = cut.some((c) => !c) && !blockedBy && d - T.r <= Math.min(limit, camo);
-  return { clear, cover, inter: inter + figs, blockedBy, dist: Math.max(0, d - T.r - (shooter ? me.r : 0)), far: d - T.r > Math.min(limit, camo) };
+  return { clear, hid, cover, inter: inter + figs, blockedBy, dist: Math.max(0, d - T.r - (shooter ? me.r : 0)), far: d - T.r > Math.min(limit, camo) };
 }
 export const sees = (a, b, o = {}) => sight(posOf(a), b, { shooter: a, game: a.actor.system.game, limit: sightLimit(), ...o }).clear;
 let limitFn = () => 99;
