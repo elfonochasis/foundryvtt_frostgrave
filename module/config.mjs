@@ -85,7 +85,7 @@ export const TREASURES = { fg1: {}, fg2: {}, sg: {} };
 const boons = (s) => Object.entries(s).map(([k, v]) => ({ dmg: `${sign(v)} al daño`, fight: `${sign(v)} Combate`, shoot: `${sign(v)} Disparo`, will: `${sign(v)} Voluntad`, armour: `${sign(v)} Armadura`, elem: "absorción elemental", range: `alcance ${v}″`, slots: `${v} hueco${v > 1 ? "s" : ""}` })[k]).join(", ");
 const magicName = (b, s) => `${b}, ${boons(s)}`;
 /** El texto del arma normal, con su alcance real y lo que añade. */
-const magicDesc = (d, s) => `${s.range ? d.replace(/(lcance )\d+″/, `$1${s.range}″`) : d} Además: ${boons(s)}.`;
+const magicDesc = (d, { range, ...s }) => (range ? d.replace(/(lcance )\d+″/, `$1${range}″`) : d) + (Object.keys(s).length ? ` Además: ${boons(s)}.` : "");
 for (const g of ["fg2", "fg1"]) {
   const T = TREASURES[g];
   for (const [slug, name, roll, buy, sell, ing, desc, auto, img] of F.POTIONS[g])
