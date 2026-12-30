@@ -107,7 +107,7 @@ const P = [
   ["garrasToxicas", "Garras tóxicas", "Toxic Claws", 10, 1, "P", "Garras indestructibles: arma de mano con +2 al daño y tóxica.", { eff: { claws: true } }],
   ["secrecion", "Secreción tóxica", "Toxic Secretion", 12, 0, "B", "Hasta dos miembros de la tripulación tienen ataques tóxicos durante la partida.", { eff: { toxic: true }, who: "ally", many: 2 }],
   ["transporte", "Transporte", "Transport", 10, 1, "L", "Mueve hasta 6″ a un tripulante visible a 12″. Si llevaba botín, lo suelta.", { r: 12, move: { d: 6, los: true }, drop: true, who: "ally" }],
-  ["hojaVacio", "Hoja del vacío", "Void Blade", 10, 0, "P", "Exige arma de mano: indestructible y +2 al daño. +3 a Combate contra pistola, carabina, escopeta y fuego rápido, sin acumular con cobertura. Se cancela si queda aturdido.", { eff: { mods: { meleeDmg: 2, voidFight: 3 }, breakStun: true } }],
+  ["hojaVacio", "Hoja del vacío", "Void Blade", 10, 0, "P", "Exige arma de mano: indestructible y +2 al daño. +3 a Combate contra pistola, carabina, escopeta y fuego rápido, sin acumular con cobertura. Impide usar armas de más de un hueco. Se cancela si queda aturdido.", { eff: { mods: { meleeDmg: 2, voidFight: 3 }, breakStun: true } }],
   ["muroFuerza", "Muro de fuerza", "Wall of Force", 12, 1, "P", "Muro transparente e impenetrable de hasta 6″ × 3″ a la vista. No se escala. Al dispararle desaparece con 19-20.", { place: { key: "fuerza", shape: "line", l: 6, w: 0.3, solid: true, height: 99 } }],
 ];
 export const POWERS = P.map(([slug, name, en, cn, strain, cats, desc, auto, ai]) => ({ slug, name, en, cn, strain, cats, desc: ai ? `${desc} Interferencia de armadura.` : desc, auto, interference: !!ai, game: "sg", school: "" }));

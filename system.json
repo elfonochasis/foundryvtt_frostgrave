@@ -2,7 +2,7 @@
   "id": "frostgrave",
   "title": "Frostgrave y Stargrave (no oficial)",
   "description": "Sistema no oficial para jugar a Frostgrave (1.ª y 2.ª edición) y Stargrave en Foundry VTT: bandas y tripulaciones, creador de personajes, hechizos y poderes, plantillas de movimiento y disparo, órdenes para aliados, criaturas automáticas, constructor de mapas, escenarios y campañas, y gestión de tesoros. Requiere los manuales.",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "compatibility": { "minimum": "13", "verified": "14" },
   "authors": [{ "name": "Elfonochasis" }],
   "esmodules": ["module/main.mjs"],

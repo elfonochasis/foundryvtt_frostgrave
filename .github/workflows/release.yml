@@ -33,6 +33,9 @@ jobs:
       - name: Pruebas
         run: npm test
 
+      - name: Generar la guía
+        run: npm run wiki
+
       - name: Compilar compendios
         run: npm run build:packs
 
@@ -50,7 +53,7 @@ jobs:
 
       - name: Empaquetar
         run: |
-          zip -qr frostgrave.zip system.json module styles lang icons assets fonts packs README.md
+          zip -qr frostgrave.zip system.json module styles lang icons assets fonts packs wiki README.md
           unzip -l frostgrave.zip | tail -1
 
       - name: Publicar la release

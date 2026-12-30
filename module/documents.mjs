@@ -20,8 +20,8 @@ export class FGActor extends Actor {
   }
   get leader() { return this.members.find((m) => m.system.role === "lider" && m.system.camp.fate !== "muerto") ?? null; }
   get second() { return this.members.find((m) => m.system.role === "segundo" && m.system.camp.fate !== "muerto") ?? null; }
-  /** Armas a distancia utilizables, con las integradas en la armadura. */
-  get guns() { return this.gear((i) => i.system.weapon?.ranged); }
+  /** Armas a distancia utilizables, con las integradas en la armadura. La Hoja del vacío no deja usar las de más de un hueco. */
+  get guns() { return this.gear((i) => i.system.weapon?.ranged && !(this.system.extra?.voidFight && i.system.slots > 1)); }
   async _preCreate(data, options, user) {
     const r = await super._preCreate(data, options, user);
     if (r === false) return false;

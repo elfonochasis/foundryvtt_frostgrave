@@ -38,6 +38,14 @@ https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/s
 | `Mayús + G` | Mesa de guerra (director) |
 | `Mayús + T` | Taller de mapas y escenarios (director) |
 
+## Guía y repaso de los datos
+
+El botón **Guía** de la pestaña de actores abre `wiki/index.html`, que viaja con el sistema y funciona sin conexión:
+
+- **Aprender**: quince capítulos, de instalar a crear tus mapas, con capturas de cada ambientación.
+- **Datos**: todos los perfiles, hechizos, objetos, escenarios y tablas, con su página del manual. Cada uno se puede marcar como correcto o con error.
+- **Revisión**: avance, dudas del manual, lo que se resuelve a mano, pruebas pendientes y un informe para copiar.
+
 ## Qué automatiza
 
 - **Turno**: iniciativa, fases, activación en grupo a 3″, acciones restantes y figuras pendientes.
@@ -90,6 +98,7 @@ Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,
 - **Casas embrujadas (2.ª ed.)**: el 17 aparece en dos filas. El espectro sale con 18-20.
 - **Anillo de transferencia (2.ª ed.)**: está en la tabla sin descripción, así que no tiene efecto automático.
 - **Sentrabot y Warbot (Stargrave)**: el manual no da el alcance de sus armas. Se usan 12″ y 24″.
+- **Escudo normal (Stargrave)**: está en la tabla de armaduras, pero el manual dice que no aporta nada. No se incluye.
 - **Empates de iniciativa**: se resuelven al azar en lugar de repetir la tirada.
 
 ## Desarrollo
@@ -98,7 +107,10 @@ Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,
 npm ci
 npm test
 npm run build:packs
+npm run wiki
 ```
+
+`npm run wiki` regenera `wiki/datos.js` a partir de `module/data`. Hazlo cada vez que cambies un dato: una prueba avisa si se te olvida.
 
 Cada commit en `main` pasa las pruebas, compila los compendios y publica una versión nueva. `node tools/build_icons.mjs <carpeta>` regenera iconos y fichas a partir del [repositorio de game-icons](https://github.com/game-icons/icons); `python3 tools/scenery.py` y `python3 tools/grounds.py`, la escenografía y los suelos en 3D (necesitan `bpy` y los originales de `assets/terreno/CREDITOS.md`); `python3 tools/build_sheet_art.py <carpeta>`, el arte de fichas y ventanas a partir de los originales de `assets/ficha/CREDITOS.md`.
 

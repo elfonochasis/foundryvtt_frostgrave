@@ -132,7 +132,7 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (el.querySelector(".fg-side")) return;
   const d = document.createElement("div");
   d.className = `fg-side ${theme()}`;
-  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button>`;
-  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); });
+  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button><button type="button" data-k="g"><img src="${icon("scroll-unfurled")}" alt="">Guía</button>`;
+  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") window.open(foundry.utils.getRoute(`systems/${ID}/wiki/index.html#${setting("game")}`), "_blank"); });
   el.querySelector(".directory-header")?.append(d);
 });

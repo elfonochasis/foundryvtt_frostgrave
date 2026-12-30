@@ -37,6 +37,12 @@ Sobre el mapa, Frostgrave 2 y Stargrave invierten el tema: los mismos nombres de
 - **Prohibido:** fondos en mosaico, arte generado por IA y texto de menos de 12 px.
 - **Descartado:** terminal (1.2) y códice, nicho gótico y cartel (1.3). Eran objetos de otros mundos: ni el pergamino miniado ni el cartel retro aparecen en los manuales.
 
+## Guía (`wiki/`)
+
+- **Portada:** la mesa de juego vista desde arriba. Los capítulos son los puntos de una ruta de movimiento, y tu ficha está en el último que leíste, con su círculo de alcance.
+- **Páginas:** cabecera de cada manual (lacería, castillo de hielo, pantalla) y hoja tranquila debajo. Los datos van en filas, no en tarjetas.
+- **Datos vivos:** nada se copia a mano. `datos.js` sale de `module/data` y la calculadora ejecuta `module/rules.mjs`.
+
 ## Mesa y escenografía
 
 - **Todo es 3D renderizado desde arriba**, con materiales fotográficos: piedra, pizarra, teja, chapa, nieve, barro. Nada de rellenos planos ni contornos negros.
