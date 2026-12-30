@@ -287,6 +287,7 @@ export async function rollInitiative() {
 /** Empieza la partida con las bandas indicadas sobre la escena actual. */
 export async function start(bands, { scenario: sc = "", unwanted: un = false, mission = "" } = {}) {
   const g = bands[0].system.game;
+  if (canvas.scene.active === false) await canvas.scene.activate(); // que todos los jugadores vean la mesa
   await setMatch({ ...EMPTY, active: true, game: g, scene: canvas.scene.id, bands: bands.map((b) => b.id), order: [], scenario: sc, unwanted: un, mission });
   for (const b of bands) await b.update({ "system.tally": Object.fromEntries(Object.keys(b.system.tally ?? {}).map((k) => [k, 0])), "system.secured": [], "system.bonus": [], "system.stage": 0 });
   const s = scenario();
@@ -479,7 +480,7 @@ export const draw = foundry.utils.debounce(() => {
     if (s.state.loot.length) btns.push(B_("drop", "Soltar", "drop-weapon"));
     if (a.gear((i) => i.usable && i.system.props.jump).length) btns.push(B_("jump", "Salto", "jetpack", { off: eng }));
     btns.push(B_("stat", "Tirada", "dice-twenty-faces-twenty"));
-    if ((t.elevation ?? 0) > 0) btns.push(B_("fall", "Caída", "falling"));
+    if (B.elev(t) > 0) btns.push(B_("fall", "Caída", "falling"));
     if (!a.side && game.user.isGM) btns.push(B_("ai", "Automática", "brain", { tip: "Que actúe según las reglas de criaturas" }));
     if (here) btns.push(B_("finish", "Acabar", "checked-shield", { cls: s.act.left < 1 ? "go" : "" }));
   } else if (own && !a.side && here && game.user.isGM && fresh(t)) btns.push(B_("ai", "Automática", "brain"));

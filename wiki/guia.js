@@ -146,6 +146,10 @@ const HALLAZGOS = {
     ["fg2", "Petrificar", "Impide de verdad lanzar Saltar sobre el blanco."],
     ["fg2", "Animar Constructo", "Uno grande cuenta para el máximo de especialistas."],
     ["fg1 fg2 sg", "Cancelar hechizos propios", "El texto lo permitía, pero faltaba el botón."],
+    ["fg1 fg2 sg", "Posición de las figuras al moverse", "Contacto, combate forzado, empujones y altura se calculaban a mitad de la animación. Ahora usan la posición final."],
+    ["fg1 fg2 sg", "Ventana de campaña", "No se abría en Foundry 14."],
+    ["fg1 fg2 sg", "Mesa para los jugadores", "Al empezar la partida, la mesa se activa para todos."],
+    ["fg1 fg2 sg", "Más de cuatro bandas en el mundo", "Montar todo fallaba. Ahora se marcan solo las dos primeras y se avisa si marcas más de cuatro."],
     ["fg2 sg", "Cuatro escenarios", "Los respiraderos, La mina celeste, La valla rota y El buque de guerra a la deriva tenían reglas menores sin citar."]],
   mano: [
     ["fg1 fg2 sg", "Interacciones propias de un escenario", "Beber del pozo, abrir una puerta o caer por un agujero. La regla está en la mesa de guerra y la tirada, en el botón Tirada."],

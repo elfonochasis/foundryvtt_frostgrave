@@ -36,7 +36,8 @@ const roller = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147
 const blob = (p, r, a, v) => { const q = roller(v); return Array.from({ length: 14 }, (_, i) => G.polar(p, (i / 14) * 360 + a, r * (0.8 + q() * 0.32))); };
 const at = (p, a, x, y) => G.polar(G.polar(p, a, x), a + 90, y);
 const WALL = { block: true, height: 3, name: "Muro alto" };
-const table = () => (globalThis.canvas?.scene && flag(canvas.scene).table) || game.settings.get(ID, "game");
+/** Ambientación de la mesa abierta; sin mesa, la del ajuste. */
+export const table = () => (globalThis.canvas?.scene && flag(canvas.scene).table) || game.settings.get(ID, "game");
 /** Pieza: polígono, tipo, reglas y, si no basta con la que se deduce de la forma, su imagen. */
 const bit = (poly, key, piece, img = null) => ({ poly, key, piece, art: img });
 const patch = (name, key, p, a, r, z, s, n, piece) => { const v = (s % n) + 1; return bit(blob(p, r * z, a, v), key, piece, [art(name, table(), p, { a, sx: z, v })]); };

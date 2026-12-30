@@ -85,7 +85,7 @@ function revision() {
   <h3>Corregido</h3>${lista(HALLAZGOS.corregidos)}
   <h3>Se resuelve a mano</h3><p>El sistema enseña el texto, pero el efecto lo aplicáis vosotros.</p>${lista(HALLAZGOS.mano)}
   <h3>Dudas del propio manual y cómo se han resuelto</h3>${lista(HALLAZGOS.lecturas)}</section>
-  <section class="tramo"><h2>Pruebas en Foundry</h2><p>El sistema se ha probado en un simulador, no en un Foundry real. Esta lista cubre lo que solo se ve ahí.</p><div class="pruebas">${PRUEBAS.map(([a, l]) => `<div><h3>${a}</h3><ul>${l.map((t) => { const id = `prueba/${a}/${t}`; return `<li class="${rev[id]?.s ?? ""}"><span>${t}</span>${marca(id)}${nota(id)}</li>`; }).join("")}</ul></div>`).join("")}</div></section>
+  <section class="tramo"><h2>Pruebas en Foundry</h2><p>El 30 de diciembre de 2026 se probó en Foundry 14.371: una partida completa de cada ambientación, las reglas especiales una a una y un jugador conectado. No se ha probado en Foundry 13. Usa esta lista para repetirlo en tu equipo.</p><div class="pruebas">${PRUEBAS.map(([a, l]) => `<div><h3>${a}</h3><ul>${l.map((t) => { const id = `prueba/${a}/${t}`; return `<li class="${rev[id]?.s ?? ""}"><span>${t}</span>${marca(id)}${nota(id)}</li>`; }).join("")}</ul></div>`).join("")}</div></section>
   <section class="tramo"><h2>Informe</h2><p>Incluye solo lo que has marcado en este navegador.</p><textarea id="informe" rows="10" readonly aria-label="Informe">${esc(informe())}</textarea><div class="botones"><button type="button" class="si" data-copiar>Copiar informe</button><button type="button" data-borrar>Borrar todas las marcas</button></div></section>
   <section class="tramo"><h2>Cómo hace las cuentas</h2><p>Los cálculos de combate, disparo y ${sg() ? "poderes" : "hechizos"} se pueden repetir con cualquier dado.</p><p><a class="boton" href="${ruta("/calculo")}">Abrir la calculadora</a></p></section></div>`;
 }
@@ -174,3 +174,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "buscar") $("#hallados a")?.click();
 });
 pinta();
+/* Dentro de Foundry la página vive en memoria y los enlaces internos no saben volver a ella. */
+if (location.protocol === "blob:") addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href]"), h = a?.getAttribute("href");
+  if (!a || e.defaultPrevented) return;
+  if (!h.startsWith("#")) return void (a.target = "_blank");
+  e.preventDefault();
+  if (h === "#pagina") $("#pagina").focus(); else location.hash = h;
+});

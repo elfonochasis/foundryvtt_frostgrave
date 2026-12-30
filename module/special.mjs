@@ -58,7 +58,7 @@ export const ACTIVE = {
     await say({ actor: a, title: r.ok ? "El garfio aguanta" : "El garfio resbala", img: i.img, body: r.html, rolls: r.rolls });
     if (!r.ok) return;
     const n = await number("¿Cuántas pulgadas sube?", { g: "sg", min: 1, max: 8, value: 8 });
-    if (n) await M.remote("elevate", t.id, (t.elevation ?? 0) + n);
+    if (n) await M.remote("elevate", t.id, B.elev(t) + n);
   },
   /** Un contador de datos cerrado pasa a NO 26. No exige verlo. */
   tVirus: async (t) => {

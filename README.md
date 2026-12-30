@@ -45,7 +45,7 @@ https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/s
 
 ## Guía y repaso de los datos
 
-El botón **Guía** de la pestaña de actores abre `wiki/index.html`, que viaja con el sistema y funciona sin conexión:
+El botón **Guía** de la pestaña de actores la abre en una ventana de Foundry. Viaja con el sistema (`wiki/`) y funciona sin conexión:
 
 - **Aprender**: quince capítulos, de instalar a crear tus mapas, con capturas de cada ambientación.
 - **Datos**: todos los perfiles, hechizos, objetos, escenarios y tablas, con su página del manual. Cada uno se puede marcar como correcto o con error.
@@ -91,7 +91,7 @@ Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,
 
 ## Qué resuelve la mesa
 
-- El reparto de bordes con más de cuatro bandas y las alturas de los edificios: pon la elevación en la ficha.
+- Las alturas de los edificios: pon la elevación en la ficha. Se juega con cuatro bandas como mucho, una por borde.
 - Las interacciones propias de cada escenario que no son una tirada (beber del pozo, tirar de una palanca): el texto está en la mesa de guerra y la tirada, en el botón *Tirada*.
 - La experiencia del escenario, que se añade a mano desde la pestaña *Después*.
 

@@ -14,9 +14,11 @@ export const colorOf = (g) => ({ fg2: "#7fd8ff", fg1: "#d9a441", sg: "#ffb52e" }
 export const BASES = { 25: 1, 28: 1.1, 32: 1.25 };
 export const base = () => BASES[game.settings.get(ID, "base")] ?? 1.25;
 export const widthOf = (a) => (a.type === "loot" ? 1 : base() * (a.has("grande") ? 1.5 : 1));
+/** Mientras una ficha se anima, d.x y d.elevation van por detrás: la posición de verdad está en _source. */
+export const elev = (d) => d._source?.elevation ?? d.elevation ?? 0;
 export function posOf(d) {
-  const s = canvas.dimensions.size, k = ppi();
-  return { x: (d.x + (d.width * s) / 2) / k, y: (d.y + (d.height * s) / 2) / k, r: (Math.max(d.width, d.height) * s) / 2 / k, id: d.id };
+  const s = canvas.dimensions.size, k = ppi(), at = d._source ?? d;
+  return { x: (at.x + (d.width * s) / 2) / k, y: (at.y + (d.height * s) / 2) / k, r: (Math.max(d.width, d.height) * s) / 2 / k, id: d.id };
 }
 export function xyFor(d, p) {
   const s = canvas.dimensions.size, k = ppi();
@@ -33,7 +35,7 @@ export const hostile = (a, b) => { const x = a.actor.side, y = b.actor.side; ret
 const phased = (t) => !!t.actor.fx("plane");
 export const gapOf = (a, b) => G.gap(posOf(a), posOf(b));
 /** Enemigos en contacto: trabados en combate. */
-export const engaged = (t) => (phased(t) ? [] : figures().filter((o) => o.id !== t.id && hostile(t, o) && !phased(o) && !flag(o).possess && gapOf(t, o) <= 0.12 && Math.abs((t.elevation ?? 0) - (o.elevation ?? 0)) < 1));
+export const engaged = (t) => (phased(t) ? [] : figures().filter((o) => o.id !== t.id && hostile(t, o) && !phased(o) && !flag(o).possess && gapOf(t, o) <= 0.12 && Math.abs(elev(t) - elev(o)) < 1));
 /** Combate entero alrededor de una figura, para disparar contra él. */
 export function melee(t) {
   const out = [t], q = [t];
@@ -149,6 +151,7 @@ function tool({ hint, draw, click, back, press }) {
   const view = canvas.app.view ?? canvas.app.canvas, box = new PIXI.Container(), g = new PIXI.Graphics();
   box.eventMode = "none";
   box.addChild(g);
+  box.zIndex = 1200; // por encima de las fichas
   canvas.interface.addChild(box);
   const tip = document.createElement("div");
   tip.className = "fg-tip";
@@ -299,6 +302,7 @@ export function flash(shape, color = "#ff8a1f", ms = 900, broadcast = true) {
   else if (shape.path) { const at = (q) => [q.x * k, q.y * k], e = shape.path.at(-1); for (const [w, col, al] of [[12, 0x05080a, 0.7], [6, c, 1]]) { g.lineStyle(w, col, al).moveTo(...at(shape.path[0])); for (const q of shape.path.slice(1)) g.lineTo(...at(q)); g.drawCircle(...at(e), (shape.r ?? 0.5) * k); } }
   else if (shape.circle) g.lineStyle(4, 0xffffff, 0.9).beginFill(c, 0.55).drawCircle(shape.circle.x * k, shape.circle.y * k, shape.circle.r * k).endFill();
   else g.lineStyle(3, 0xffffff, 0.8).beginFill(c, 0.55).drawPolygon(shape.poly.flatMap((q) => [q.x * k, q.y * k])).endFill();
+  g.zIndex = 1200;
   canvas.interface.addChild(g);
   const tick = () => { const t = (performance.now() - t0) / ms; if (g.destroyed) return canvas.app.ticker.remove(tick); g.alpha = 1 - t; if (t >= 1) { canvas.app.ticker.remove(tick); g.destroy(); } };
   canvas.app.ticker.add(tick);
@@ -350,7 +354,7 @@ export function setReady(ids, boss = null) {
   ready_ = new Set(ids);
   if (setReady.g && !setReady.g.destroyed) setReady.g.destroy();
   setReady.g = null;
-  if (boss) { const p = posOf(boss), g = (setReady.g = new PIXI.Graphics()), c = hex(game.actors.get(boss.actor.side)?.system.color); g.eventMode = "none"; g.lineStyle(7, 0x05080a, 0.6).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).lineStyle(3, c, 1).beginFill(c, 0.06).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).endFill(); canvas.interface.addChild(g); }
+  if (boss) { const p = posOf(boss), g = (setReady.g = new PIXI.Graphics()), c = hex(game.actors.get(boss.actor.side)?.system.color); g.eventMode = "none"; g.lineStyle(7, 0x05080a, 0.6).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).lineStyle(3, c, 1).beginFill(c, 0.06).drawCircle(p.x * k, p.y * k, (p.r + 3) * k).endFill(); g.zIndex = 150; canvas.interface.addChild(g); }
   refreshBadges();
 }
 let active_ = null;

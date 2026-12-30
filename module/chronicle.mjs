@@ -76,7 +76,7 @@ export class ChronicleApp extends Panel {
     return `<header class="fg-camp"><div>${ed ? `<input type="text" class="fg-name" name="c|name" value="${esc(c.name)}" aria-label="Nombre de la campaña">` : `<h2>${esc(c.name)}</h2>`}<p>${GAMES[c.game].label} · ${done} de ${c.missions.length} misiones jugadas</p></div>${l.length > 1 ? `<select name="cur" aria-label="Campaña">${opt(l.map((x) => [x.id, x.name]), c.id)}</select>` : ""}${gm ? `<div class="fg-tools">${act("edit", ed ? "Terminar edición" : "Editar", { ic: "quill-ink", cls: ed ? "on" : "" })}${act("fresh", "", { ic: "scroll-unfurled", tip: "Campaña nueva" })}${act("bring", "", { ic: "cargo-crate", tip: "Importar campaña" })}${act("send", "", { ic: "save", tip: "Exportar campaña" })}${ed ? act("kill", "", { ic: "trash-can", tip: "Borrar campaña" }) : ""}</div>` : ""}</header>
     <div class="fg-split"><div class="fg-scroll" data-scroll="map">${ed ? `<label class="fg-block">Presentación <textarea name="c|text" rows="3">${esc(c.text)}</textarea></label>` : c.text ? `<p class="fg-lead">${esc(c.text)}</p>` : ""}
       ${c.arcs.map((a) => this.arc(c, a, ed, m)).join("")}${ed ? act("arc", "Añadir aventura", { ic: "open-book" }) : ""}${this.table(c, ed)}</div>
-    <aside class="fg-scroll" data-scroll="mission">${m ? (ed ? this.form(c, m) : this.brief(c, m)) : "<p>Elige una misión.</p>"}</aside></div>`;
+    <aside class="fg-scroll" data-scroll="mission">${m ? (ed ? this.editor(c, m) : this.brief(c, m)) : "<p>Elige una misión.</p>"}</aside></div>`;
   }
   /** Mapa de una aventura: columnas por profundidad y líneas entre misiones. */
   arc(c, a, ed, sel) {
@@ -94,7 +94,7 @@ export class ChronicleApp extends Panel {
     ${gm && st === "abierta" ? `<div class="fg-row wrap">${live ? "<p>Se está jugando ahora.</p>" : act("play", "Jugar esta misión", { ic: "crossed-swords", cls: "go" })}${act("tell", "Contarla en el chat", { ic: "conversation" })}</div>
     <h3>Anotar el resultado</h3><div class="fg-fields two"><label>Cómo acabó <select name="r.outcome">${opt(Object.entries(OUTCOMES), this.res?.outcome ?? "victoria")}</select></label><label>Quién vence <select name="r.winner">${opt([["", "Nadie en concreto"], ...c.bands.map((b) => game.actors.get(b)).filter(Boolean).map((b) => [b.id, b.name])], this.res?.winner ?? "")}</select></label></div><label class="fg-block">Crónica <textarea name="r.text" rows="3" placeholder="Qué pasó y qué quedó pendiente">${esc(this.res?.text ?? "")}</textarea></label>${act("finish", "Cerrar la misión", { ic: "checkered-flag" })}` : ""}`;
   }
-  form(c, m) {
+  editor(c, m) {
     const others = c.missions.filter((x) => x.id !== m.id), r = m.reward, G = GAMES[c.game];
     return `<div class="fg-fields"><label>Nombre <input type="text" name="m|name" value="${esc(m.name)}"></label></div><label class="fg-block">Encargo, lo que leen los jugadores <textarea name="m|brief" rows="5">${esc(m.brief)}</textarea></label>
     <label class="fg-block">Escenario <select name="m|scenario">${opt([["", "Partida estándar"], ...CAT[c.game].scenarios.map((s) => [s.slug, s.custom ? `${s.name} (propio)` : s.name])], m.scenario)}</select></label>${act("workshop", "Abrir el taller", { ic: "position-marker" })}

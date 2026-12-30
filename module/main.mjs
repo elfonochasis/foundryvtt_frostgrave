@@ -8,6 +8,7 @@ import { CreatorApp } from "./creator.mjs";
 import { TableApp } from "./table.mjs";
 import { createTable, syncCustom } from "./maps.mjs";
 import { WorkshopApp } from "./workshop.mjs";
+import { GuideApp } from "./guide.mjs";
 import { ChronicleApp, hookChronicle } from "./chronicle.mjs";
 import * as B from "./board.mjs";
 import * as A from "./actions.mjs";
@@ -70,7 +71,7 @@ Hooks.once("init", () => {
   hookDice();
   hookDrops();
   hookChronicle();
-  game.frostgrave = { CreatorApp, TableApp, WorkshopApp, ChronicleApp, createTable, M, B, A, C };
+  game.frostgrave = { CreatorApp, TableApp, WorkshopApp, ChronicleApp, GuideApp, createTable, M, B, A, C };
   registrarSoporte({ id: ID, tipo: "system", titulo: "Frostgrave y Stargrave", repo: REPO });
 });
 Hooks.once("ready", () => {
@@ -133,6 +134,6 @@ Hooks.on("renderActorDirectory", (app, html) => {
   const d = document.createElement("div");
   d.className = `fg-side ${theme()}`;
   d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button><button type="button" data-k="g"><img src="${icon("scroll-unfurled")}" alt="">Guía</button>`;
-  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") window.open(foundry.utils.getRoute(`systems/${ID}/wiki/index.html#${setting("game")}`), "_blank"); });
+  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") GuideApp.open(); });
   el.querySelector(".directory-header")?.append(d);
 });

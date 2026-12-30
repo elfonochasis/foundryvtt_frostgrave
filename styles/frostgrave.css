@@ -365,8 +365,10 @@ li.empty { color: var(--dim); }
 
 /* Ayuda de las plantillas y barra lateral */
 .fg-tip { position: fixed; bottom: 216px; left: 50%; transform: translateX(-50%); z-index: 70; padding: 9px 16px; border-radius: 4px; background: #05080aee; color: #fff; font: 700 15px/1.3 "Archivo Narrow", sans-serif; pointer-events: none; }
-.fgt.fg-side { display: flex; gap: 6px; padding: 6px 0 2px; }
-.fgt.fg-side button { flex: 1; padding: 4px 6px; font-size: 13px; }
+.fgt.fg-side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 0 2px; }
+.fgt.fg-side button { min-width: 0; padding: 4px 6px; font-size: 13px; }
+.fg-guide .window-content { padding: 0; overflow: hidden; }
+.fg-guide iframe { flex: 1; width: 100%; height: 100%; min-height: 0; border: 0; background: #fff; }
 .fgt.fg-side button img { filter: var(--ic); }
 /* La ambientación también tiñe la interfaz de Foundry */
 body.fg-body-fg2 { --color-warm-1: #cfe6f6; --color-warm-2: #ffc13b; --color-warm-3: #2f6ea5; }

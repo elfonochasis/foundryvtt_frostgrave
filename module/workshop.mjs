@@ -3,7 +3,7 @@ import { GAMES, CAT, esc } from "./config.mjs";
 import * as B from "./board.mjs";
 import { Panel, act, opt } from "./app.mjs";
 import { confirm, info, pick, setting, warn } from "./ui.mjs";
-import { GROUNDS, KIT, PLANS, artOf, kitOf, blank, build, capture, clean, createTable, customs, dropScenario, fitScale, generate, groundSrc, mirrored, saveScenario, scaleCheck, toDrawings } from "./maps.mjs";
+import { GROUNDS, KIT, PLANS, artOf, kitOf, blank, build, capture, clean, createTable, customs, dropScenario, fitScale, generate, groundSrc, mirrored, saveScenario, scaleCheck, toDrawings, table } from "./maps.mjs";
 
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 const WHEN = [["inicio", "Al empezar el turno"], ["iniciativa", "Tras la iniciativa"], ["recoger", "Al recoger un contador"], ["criaturas", "En la fase de criaturas"], ["fin", "Al final del turno"], ["manual", "Con un botón"]];
@@ -22,7 +22,7 @@ export class WorkshopApp extends Panel {
       scene: async function () { const f = this.fgs; await createTable(this.g, { w: Number(f.w ?? 3), h: Number(f.h ?? 3), ground: f.src || f.ground || undefined, name: f.sname }); this.done = []; this.render(); },
       ground: function (e, t) { this.fgs.ground = t.dataset.k; this.render(); },
       fit: async function () { await fitScale(Math.max(Number(this.fgs.w ?? 3), Number(this.fgs.h ?? 3))); this.render(); },
-      plan: async function () { const ids = await generate(this.g, { plan: this.fgs.plan, density: Number(this.fgs.density ?? 1), mirror: !!this.fgs.mirror }); this.done.push(ids); this.render(); },
+      plan: async function () { const ids = await generate(table(), { plan: this.fgs.plan, density: Number(this.fgs.density ?? 1), mirror: !!this.fgs.mirror }); this.done.push(ids); this.render(); },
       piece: async function (e, t) {
         if (!canvas.scene) return warn("Crea antes una mesa.");
         const k = t.dataset.k; let seed = 1 + Math.floor(Math.random() * 1e6);
@@ -68,14 +68,14 @@ export class WorkshopApp extends Panel {
     return `<nav class="fg-tabs">${[["mapa", "Mapa"], ["esc", "Escenarios"]].map(([k, l]) => `<button type="button" data-action="view" data-k="${k}" class="${this.tab === k ? "on" : ""}">${l}</button>`).join("")}</nav><div class="fg-scroll" data-scroll="${this.tab}${this.d ? "-d" : ""}">${this.tab === "mapa" ? this.map() : this.d ? this.editor() : this.list()}</div>${this.tab === "esc" && this.d ? `<footer class="fg-foot">${act("close2", "Volver")}<span>${this.dirty ? "Hay cambios sin guardar" : ""}</span>${act("save", "Guardar", { ic: "save", cls: "go" })}</footer>` : ""}`;
   }
   map() {
-    const f = this.fgs ??= {}, g = this.g, sc = scaleCheck(), ground = f.ground ?? GROUNDS[g][0][0], feet = [[2, "2 pies · 60 cm"], [2.5, "2,5 pies · 75 cm"], [3, "3 pies · 90 cm"], [4, "4 pies · 120 cm"], [6, "6 pies · 180 cm"]], groups = Map.groupBy ? Map.groupBy(kitOf(g), ([, v]) => v[1]) : kitOf(g).reduce((m, x) => m.set(x[1][1], [...(m.get(x[1][1]) ?? []), x]), new Map());
+    const f = this.fgs ??= {}, g = this.g, sc = scaleCheck(), ground = f.ground ?? GROUNDS[g][0][0], feet = [[2, "2 pies · 60 cm"], [2.5, "2,5 pies · 75 cm"], [3, "3 pies · 90 cm"], [4, "4 pies · 120 cm"], [6, "6 pies · 180 cm"]], groups = Map.groupBy ? Map.groupBy(kitOf(table()), ([, v]) => v[1]) : kitOf(table()).reduce((m, x) => m.set(x[1][1], [...(m.get(x[1][1]) ?? []), x]), new Map());
     return `<section><h2>Mesa</h2><p class="fg-scale ${sc.ok ? "" : "bad"}">${canvas.scene ? `<b>${esc(canvas.scene.name)}</b> ${sc.text}` : "No hay ninguna escena abierta."}${canvas.scene && !sc.ok ? ` ${act("fit", "Ajustar escala", { tip: "Hace que el mapa mida los pies elegidos abajo" })}` : ""}</p>
       <div class="fg-fields two"><label>Ancho <select name="w">${opt(feet, f.w ?? 3)}</select></label><label>Alto <select name="h">${opt(feet, f.h ?? 3)}</select></label></div>
       <div class="fg-grounds">${GROUNDS[g].map(([k, l]) => `<button type="button" data-action="ground" data-k="${k}" class="${ground === k ? "on" : ""}"><img src="${groundSrc(k)}" alt=""><span>${l}</span></button>`).join("")}</div>
       <div class="fg-fields two"><label>Nombre <input type="text" name="sname" value="${esc(f.sname ?? "")}" placeholder="Muelle de los ahogados"></label><label>Mapa propio <input type="text" name="src" value="${esc(f.src ?? "")}" placeholder="ruta/mapa.webp"></label></div>${act("scene", "Crear mesa nueva", { ic: "treasure-map", cls: canvas.scene ? "" : "go" })}</section>
-    <section><h2>Generar escenografía</h2><div class="fg-fields two"><label>Plano <select name="plan">${opt(Object.entries(PLANS), f.plan ?? "ruinas")}</select></label><label>Densidad <select name="density">${opt([[0.6, "Despejada"], [1, "Densa, como pide el manual"], [1.5, "Laberinto"]], f.density ?? 1)}</select></label></div>
+    <section><h2>Generar escenografía</h2><div class="fg-fields two"><label>Plano <select name="plan">${opt(Object.entries(PLANS), f.plan ?? "ruinas")}</select></label><label>Densidad <select name="density">${opt([[0.6, "Despejada"], [1, "Densa (manual)"], [1.5, "Laberinto"]], f.density ?? 1)}</select></label></div>
       <label class="chk"><input type="checkbox" name="mirror" ${f.mirror ? "checked" : ""}> Simétrico: cada pieza se repite enfrente</label><div class="fg-row">${act("plan", "Generar", { ic: "rolling-dices", off: !canvas.scene })}${act("undo", "Deshacer", { ic: "anticlockwise-rotation", off: !this.done.length })}${act("erase", "Goma", { ic: "cross-mark", cls: this.piece === "goma" ? "on" : "", off: !canvas.scene })}${act("wipe", "Vaciar", { ic: "broom", off: !canvas.scene })}</div></section>
-    <section><h2>Piezas</h2><p>Elige una y ve haciendo clic en la mesa. <kbd>R</kbd> gira, <kbd>+</kbd> y <kbd>−</kbd> cambian el tamaño, <kbd>Esc</kbd> termina.</p>${[...groups].map(([name, l]) => `<h3>${name}</h3><div class="fg-kit">${l.map(([k, [n]]) => `<button type="button" data-action="piece" data-k="${k}" class="${this.piece === k ? "on" : ""}" ${canvas.scene ? "" : "disabled"}>${thumb(k, g)}<span>${n}</span></button>`).join("")}</div>`).join("")}</section>`;
+    <section><h2>Piezas</h2><p>Elige una y ve haciendo clic en la mesa. <kbd>R</kbd> gira, <kbd>+</kbd> y <kbd>−</kbd> cambian el tamaño, <kbd>Esc</kbd> termina.</p>${[...groups].map(([name, l]) => `<h3>${name}</h3><div class="fg-kit">${l.map(([k, [n]]) => `<button type="button" data-action="piece" data-k="${k}" class="${this.piece === k ? "on" : ""}" ${canvas.scene ? "" : "disabled"}>${thumb(k, table())}<span>${n}</span></button>`).join("")}</div>`).join("")}</section>`;
   }
   list() {
     const l = customs().filter((s) => s.game === this.g);

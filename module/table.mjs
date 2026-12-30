@@ -40,21 +40,28 @@ export async function layScenario(s) {
 }
 /** Contadores al azar cumpliendo las distancias del manual. */
 export async function layLoot(g, players, { central = true, kind = null, nearOnly = false } = {}) {
-  const T = B.table(), c = B.center(), put = B.loots().map(B.posOf), out = [], ok = (p, d) => !put.some((q) => G.dist(p, q) < d);
+  const T = B.table(), c = B.center(), laid = B.loots().map(B.posOf), miss = { n: 0 };
+  let put = [], out = [];
+  const ok = (p, d) => !put.some((q) => G.dist(p, q) < d);
   const add = (k, p) => { put.push(p); out.push({ kind: k, ...p, locked: g === "sg" }); };
-  const tryPut = (k, gen, d, test = () => true) => { for (let i = 0; i < 900; i++) { const p = gen(); if (ok(p, d) && test(p)) return add(k, p); } warn("No hay sitio para todos los contadores: coloca el resto a mano."); };
+  const tryPut = (k, gen, d, test = () => true) => { for (let i = 0; i < 300; i++) { const p = gen(); if (ok(p, d) && test(p)) return add(k, p); } miss.n++; };
   const inside = (m) => () => ({ x: rnd(T.x0 + m, T.x1 - m), y: rnd(T.y0 + m, T.y1 - m) });
-  if (g === "fg1") for (let i = 0; i < players * 3; i++) tryPut("tesoro", inside(9), 6);
-  if (g === "fg2") {
-    if (central) add("central", c);
-    for (let i = 0; i < players; i++) tryPut("tesoro", () => G.polar(c, Math.random() * 360, rnd(6, 8)), 6);
-    if (!nearOnly) for (let i = 0; i < players; i++) tryPut("tesoro", inside(9), 6);
+  for (let turn = 0; turn < 40; turn++) { // si un reparto se atasca, se empieza de nuevo
+    put = [...laid]; out = []; miss.n = 0;
+    if (g === "fg1") for (let i = 0; i < players * 3; i++) tryPut("tesoro", inside(9), 6);
+    if (g === "fg2") {
+      if (central) add("central", c);
+      for (let i = 0; i < players; i++) tryPut("tesoro", () => G.polar(c, Math.random() * 360, rnd(6, 8)), 6);
+      if (!nearOnly) for (let i = 0; i < players; i++) tryPut("tesoro", inside(9), 6);
+    }
+    if (g === "sg") {
+      if (central) { if (!kind) { const r = await d20("sg"); kind = r.fgDie <= 10 ? "datos" : "fisico"; await say({ g, title: "Botín central", rolls: [r], body: `${face(r.fgDie)}<p>${kind === "datos" ? "1-10: datos" : "11-20: físico"}.</p>` }); } add(kind, c); }
+      const half = [(p) => p.y < c.y, (p) => p.y > c.y, (p) => p.x > c.x, (p) => p.x < c.x];
+      for (const k of ["fisico", "datos"]) for (let i = 0; i < players; i++) tryPut(k, inside(1), 6, half[i % 4]);
+    }
+    if (!miss.n) break;
   }
-  if (g === "sg") {
-    if (central) { let k = kind; if (!k) { const r = await d20("sg"); k = r.fgDie <= 10 ? "datos" : "fisico"; await say({ g, title: "Botín central", rolls: [r], body: `${face(r.fgDie)}<p>${k === "datos" ? "1-10: datos" : "11-20: físico"}.</p>` }); } add(k, c); }
-    const half = [(p) => p.y < c.y, (p) => p.y > c.y, (p) => p.x > c.x, (p) => p.x < c.x];
-    for (const k of ["fisico", "datos"]) for (let i = 0; i < players; i++) tryPut(k, inside(1), 6, half[i % 4]);
-  }
+  if (miss.n) warn("No hay sitio para todos los contadores: coloca el resto a mano.");
   await M.placeLoot(out);
 }
 const FEET = [[2, "2 pies · 60 cm"], [2.5, "2,5 pies · 75 cm"], [3, "3 pies · 90 cm"], [4, "4 pies · 120 cm"], [6, "6 pies · 180 cm"]];
@@ -80,6 +87,7 @@ export class TableApp extends Panel {
       newScene: async function () { const t = this.sc?.table, f = this.fgs; await createTable(this.g, { w: Number(f.w ?? t?.w ?? 3), h: Number(f.h ?? t?.h ?? 3), ground: f.ground || t?.ground || undefined, name: this.sc ? `${GAMES[this.g].short}: ${this.sc.name}` : "" }); this.render(); },
       scatter: async function () { info(`${(await generate(this.g, { plan: this.fgs.plan, density: Number(this.fgs.density ?? 1) })).length} piezas colocadas.`); },
       quick: async function () {
+        if (this.bands.length > SIDES.length) return warn("Marca cuatro bandas como mucho: una por borde.");
         const run = (k) => this.options.actions[k].call(this, null, { dataset: {} });
         await run("newScene");
         if (!this.sc?.pieces?.length) await run("scatter");
@@ -102,6 +110,7 @@ export class TableApp extends Panel {
         else if (s.slug === "boveda") await M.placeLoot(Array.from({ length: n * 2 }, () => { const m = B.pieces().filter((p) => p.label === "Columna" && G.dist(p.poly[0], B.center()) > 5); const q = m[Math.floor(Math.random() * m.length)].poly[0]; return { kind: "datos", x: q.x + 0.5, y: q.y, locked: true }; }));
       },
       deploy: async function () {
+        if (this.bands.length > SIDES.length) return warn("Marca cuatro bandas como mucho: una por borde.");
         const order = [];
         for (const b of this.bands) { const r = await d20(this.g); order.push([b, r.fgDie, r]); }
         order.sort((a, b) => b[1] - a[1]);
@@ -121,7 +130,9 @@ export class TableApp extends Panel {
   get gameKey() { return this.g; }
   get sc() { return SCENARIOS.find((s) => s.game === this.g && s.slug === this.fgs.scenario) ?? null; }
   get all() { return game.actors.filter((a) => a.type === "band" && a.system.game === this.g); }
-  get bands() { return this.all.filter((b) => this.fgs[`in-${b.id}`] ?? true); }
+  /** Sin tocar nada juegan todas; si hay más bandas que bordes, solo las dos primeras. */
+  plays(b, i) { return this.fgs[`in-${b.id}`] ?? (this.all.length <= SIDES.length || i < 2); }
+  get bands() { return this.all.filter((b, i) => this.plays(b, i)); }
   async changed(k) { if (k === "game") { await game.settings.set(ID, "game", this.fgs.game); this.fgs = {}; } if (k === "scenario") { delete this.fgs.w; delete this.fgs.h; this.fgs.ground = ""; } this.render(); }
   html() {
     const g = this.g, L = GAMES[g], s = this.sc, m = M.get(), sc = scaleCheck();
@@ -136,7 +147,7 @@ export class TableApp extends Panel {
       <div class="fg-fields two"><label>Ancho <select name="w">${opt(FEET, this.fgs.w ?? s?.table?.w ?? 3)}</select></label><label>Alto <select name="h">${opt(FEET, this.fgs.h ?? s?.table?.h ?? 3)}</select></label><label>Suelo <select name="ground">${opt([["", s?.table ? "El del escenario" : "El de la ambientación"], ...GROUNDS[g]], this.fgs.ground ?? "")}</select></label><label>Escenografía <select name="plan">${opt(Object.entries(PLANS), this.fgs.plan ?? "ruinas")}</select></label></div>
       <div class="fg-row">${act("quick", "Montar todo", { ic: "treasure-map", cls: "go", off: m.active, tip: "Crea la mesa, reparte escenografía, coloca contadores y despliega" })}${act("workshop", "Taller de mapas", { ic: "position-marker" })}</div>
       <details><summary>Paso a paso</summary><div class="fg-row wrap">${act("newScene", "Crear la mesa", { ic: "treasure-map" })}${act("scatter", "Repartir escenografía", { ic: "stone-wall", off: !canvas.scene })}${act("lay", `Colocar ${g === "sg" ? "botín" : "tesoros"} y piezas`, { ic: "open-treasure-chest", off: !canvas.scene })}${act("loot1", "Contador suelto", { ic: "swap-bag", off: !canvas.scene })}${act("clear", "Vaciar", { ic: "broom", off: !canvas.scene })}</div></details></section>
-    <section><h2>3. ${g === "sg" ? "Tripulaciones" : "Bandas"}</h2>${this.all.length ? this.all.map((b, i) => `<label class="fg-band" style="--band:${b.system.color}"><input type="checkbox" name="in-${b.id}" ${this.fgs[`in-${b.id}`] ?? true ? "checked" : ""}><img src="${esc(b.img)}" alt=""><b>${esc(b.name)}</b><small>${b.members.length} figuras</small><select name="side-${b.id}">${opt(SIDES.map((x, n) => [n, x]), this.fgs[`side-${b.id}`] ?? i % 4)}</select></label>`).join("") : `<p>No hay ninguna de ${esc(L.short)}. Créala desde la pestaña de actores.</p>`}<div class="fg-row">${act("deploy", "Desplegar", { ic: "three-friends", off: !this.bands.length })}</div></section>
+    <section><h2>3. ${g === "sg" ? "Tripulaciones" : "Bandas"}</h2>${this.all.length ? this.all.map((b, i) => `<label class="fg-band" style="--band:${b.system.color}"><input type="checkbox" name="in-${b.id}" ${this.plays(b, i) ? "checked" : ""}><img src="${esc(b.img)}" alt=""><b>${esc(b.name)}</b><small>${b.members.length} figuras</small><select name="side-${b.id}">${opt(SIDES.map((x, n) => [n, x]), this.fgs[`side-${b.id}`] ?? i % 4)}</select></label>`).join("") : `<p>No hay ninguna de ${esc(L.short)}. Créala desde la pestaña de actores.</p>`}<div class="fg-row">${act("deploy", "Desplegar", { ic: "three-friends", off: !this.bands.length })}</div></section>
     <section><h2>4. A jugar</h2>${g === "sg" ? `<label class="chk"><input type="checkbox" name="unwanted" ${this.fgs.unwanted ? "checked" : ""}> Atención indeseada al final de cada turno</label>` : ""}${act("start", "Empezar la partida", { ic: "crossed-swords", cls: "go", off: m.active })}
     <h3>Ayudas del director</h3><div class="fg-row wrap">${act("creature", "Colocar criatura", { ic: "paw-print" })}${act("encounter", "Encuentro aleatorio", { ic: "rolling-dices" })}${g === "sg" ? act("attention", "Atención indeseada", { ic: "pirate-skull" }) : ""}</div></section></div>`;
   }

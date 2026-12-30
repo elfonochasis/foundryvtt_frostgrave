@@ -582,7 +582,7 @@ export async function leave(t) {
   await M.checkEnd();
 }
 export async function fallAction(t) {
-  const r = await ask("Caída", `<label class="fg-num">Altura en pulgadas <input type="number" name="h" min="0" max="40" step="0.5" value="${Math.max(0, t.elevation ?? 0) || 3}"></label>`, { g: t.actor.system.game, buttons: [["ok", "Resolver"], ["no", "Cancelar"]] });
+  const r = await ask("Caída", `<label class="fg-num">Altura en pulgadas <input type="number" name="h" min="0" max="40" step="0.5" value="${Math.max(0, B.elev(t)) || 3}"></label>`, { g: t.actor.system.game, buttons: [["ok", "Resolver"], ["no", "Cancelar"]] });
   if (r?.action !== "ok") return;
   const d = R.fallDamage(r.h, t.actor.has("volador") || !!t.actor.gear((i) => i.system.props.nofall).length), h = d ? await hurt(t, d, {}) : { lost: 0 };
   await say({ actor: t.actor, title: `Cae ${r.h}″`, img: icon("falling"), body: `<p class="fg-dmg">${d ? `Pierde <b>${h.lost}</b> de Salud.` : "Sin daño."}</p>` });
