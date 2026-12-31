@@ -1,4 +1,4 @@
 node_modules/
-packs/
+/packs/
 *.zip
 __pycache__/
