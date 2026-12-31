@@ -30,7 +30,7 @@ export class CreatorApp extends Panel {
     this.fgs = { game: o.gameKey ?? setting("game"), name: "", leader: "", second: "", color: rnd(COLORS), hasSecond: true };
     this.reset();
   }
-  static second(band) { const a = new this({ gameKey: "sg" }); a.only = band; a.fgs.game = "sg"; return a.render(true); }
+  static second(band) { const a = new this({ gameKey: "sg" }); a.only = band; a.fgs.game = "sg"; return a.render({ force: true }); }
   reset() { this.p = { lider: { school: "", powers: [], picks: [], low: [], gear: [] }, segundo: { school: "", powers: [], picks: [], low: [], gear: [] } }; this.troops = {}; }
   get g() { return this.fgs.game; }
   get gameKey() { return this.g; }
@@ -129,7 +129,7 @@ export class CreatorApp extends Panel {
     const b = game.actors.get(id);
     await say({ actor: b, title: b.name, sub: `${G.band} lista para la aventura`, img: b.img, tone: "turn", body: `<p>${docs.length} figuras y ${b.system.gold} ${G.cur} en caja.</p>` });
     await this.close();
-    b.sheet.render(true);
+    b.sheet.render({ force: true });
   }
   /* ── vista ── */
   html() {

@@ -45,7 +45,7 @@ export class WorkshopApp extends Panel {
       drop: async function (e, t) { const s = customs().find((x) => x.slug === t.dataset.k); if (s && (await confirm("Borrar escenario", `¿Borrar «${esc(s.name)}»? No se puede deshacer.`, { g: this.g }))) { await dropScenario(s.slug); this.render(); } },
       send: function (e, t) { const s = customs().find((x) => x.slug === t.dataset.k); if (s) download(s, s.name); },
       bring: async function () { const s = clean(await upload()); if (!s) return warn("El archivo no contiene un escenario válido."); if (customs().some((x) => x.slug === s.slug)) s.slug = blank(s.game).slug; await saveScenario(s); info(`«${s.name}» importado.`); this.render(); },
-      play: async function (e, t) { const { TableApp } = await import("./table.mjs"), w = new TableApp(); w.fgs.scenario = t.dataset.k; await w.render(true); },
+      play: async function (e, t) { const { TableApp } = await import("./table.mjs"), w = new TableApp(); w.fgs.scenario = t.dataset.k; await w.render({ force: true }); },
     },
   };
   tab = "mapa";

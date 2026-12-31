@@ -66,7 +66,7 @@ Hooks.once("init", () => {
   const doIt = (k) => () => { if (M.selected()) M.action(k, {}); };
   key("mover", "Mover la figura elegida", "KeyM", doIt("move")); key("combatir", "Combatir", "KeyF", doIt("fight")); key("disparar", "Disparar", "KeyD", doIt("shoot")); key("lanzar", "Lanzar hechizo o activar poder", "KeyH", doIt("power"));
   key("recoger", "Recoger o desbloquear", "KeyR", doIt("loot")); key("activar", "Activar o acabar la activación", "KeyE", () => { const t = M.selected(); if (t) M.action(t.id === M.get().current ? "finish" : "activate", {}); });
-  key("mesa", "Mesa de guerra (director)", "KeyG", () => game.user.isGM && TableApp.open()); key("taller", "Taller de mapas y escenarios (director)", "KeyT", () => game.user.isGM && WorkshopApp.open()); key("campana", "Campaña", "KeyP", () => ChronicleApp.open()); key("ordenes", "Cumplir las órdenes", "KeyO", () => M.action("orders", {})); key("creador", "Creador de banda", "KeyC", () => new CreatorApp().render(true));
+  key("mesa", "Mesa de guerra (director)", "KeyG", () => game.user.isGM && TableApp.open()); key("taller", "Taller de mapas y escenarios (director)", "KeyT", () => game.user.isGM && WorkshopApp.open()); key("campana", "Campaña", "KeyP", () => ChronicleApp.open()); key("ordenes", "Cumplir las órdenes", "KeyO", () => M.action("orders", {})); key("creador", "Creador de banda", "KeyC", () => new CreatorApp().render({ force: true }));
   hookChat();
   hookDice();
   hookDrops();
@@ -126,7 +126,7 @@ Hooks.on("getSceneControlButtons", (c) => {
   add("fgTable", "Mesa de guerra (Mayús + G)", "fa-solid fa-dice-d20", () => TableApp.open(), game.user.isGM);
   add("fgWorkshop", "Taller de mapas y escenarios (Mayús + T)", "fa-solid fa-compass-drafting", () => WorkshopApp.open(), game.user.isGM);
   add("fgCampaign", "Campaña (Mayús + P)", "fa-solid fa-map-location-dot", () => ChronicleApp.open());
-  add("fgCreator", "Creador de banda (Mayús + C)", "fa-solid fa-hat-wizard", () => new CreatorApp().render(true));
+  add("fgCreator", "Creador de banda (Mayús + C)", "fa-solid fa-hat-wizard", () => new CreatorApp().render({ force: true }));
 });
 Hooks.on("renderActorDirectory", (app, html) => {
   const el = html instanceof HTMLElement ? html : html[0];
@@ -134,6 +134,6 @@ Hooks.on("renderActorDirectory", (app, html) => {
   const d = document.createElement("div");
   d.className = `fg-side ${theme()}`;
   d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button><button type="button" data-k="g"><img src="${icon("scroll-unfurled")}" alt="">Guía</button>`;
-  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render(true); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") GuideApp.open(); });
+  d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render({ force: true }); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") GuideApp.open(); });
   el.querySelector(".directory-header")?.append(d);
 });

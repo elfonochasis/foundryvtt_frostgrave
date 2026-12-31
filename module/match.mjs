@@ -416,7 +416,7 @@ export const DO = {
   ai: async (t) => { const { runOne } = await import("./ai.mjs"); await runOne(t); },
   move: (t) => A.moveAction(t), run: (t) => A.moveAction(t, { kind: "correr" }), jump: (t) => A.moveAction(t, { kind: "salto" }),
   fight: (t) => A.fightAction(t), hand: (t) => A.fightHand(t), shoot: (t) => A.shootAction(t), reload: (t) => A.clearJam(t), loot: (t) => A.lootAction(t), drop: (t) => A.dropAction(t), fall: (t) => A.fallAction(t),
-  sheet: (t) => t.actor.sheet.render(true),
+  sheet: (t) => t.actor.sheet.render({ force: true }),
   power: async (t) => { const g = t.actor.system.game, l = t.actor.powers.filter((p) => /[LTPE]/.test(p.system.cats)); const p = await pick(GAMES[g].cast, l.map((x) => ({ value: x, label: `${x.name} (${x.system.cn}+)`, img: x.img, hint: x.system.desc, disabled: x.system.forgotten })), { g, width: 520 }); if (p) await castPower(t, p); },
   item: async (t) => { const g = t.actor.system.game, l = t.actor.gear((i) => i.usable && (i.system.kind === "pergamino" ? t.actor.type === "caster" : isActive(i) || (Object.keys(i.system.props.auto ?? {}).length && !i.system.props.pre))); if (!l.length) return warn("No lleva nada que pueda usar."); const i = await pick("Usar objeto", l.map((x) => ({ value: x, label: x.name, img: x.img, hint: x.system.desc })), { g }); if (i) await useItem(t, i); },
   release: (t) => releaseOwn(t),

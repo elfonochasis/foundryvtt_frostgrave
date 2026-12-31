@@ -19,11 +19,11 @@ class FGSheet extends Paint(ActorSheetV2) {
     classes: ["fg-sheet"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false },
     actions: {
       fgTab: function (e, t) { this.tab = t.dataset.tab; this.render(); },
-      portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation, d = this.document; new FP({ type: "image", current: d.img, callback: (p) => d.update({ img: p, "prototypeToken.texture.src": p }) }).render(true); },
-      edit: function (e, t) { itemOf(this, t)?.sheet.render(true); },
+      portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation, d = this.document; new FP({ type: "image", current: d.img, callback: (p) => d.update({ img: p, "prototypeToken.texture.src": p }) }).render({ force: true }); },
+      edit: function (e, t) { itemOf(this, t)?.sheet.render({ force: true }); },
       del: async function (e, t) { const i = itemOf(this, t); if (i && (await confirm("Quitar", `¿Quitar ${esc(i.name)}?`, { g: this.gameKey }))) await i.delete(); },
       tell: function (e, t) { const i = itemOf(this, t); if (i) say({ actor: this.document, title: i.name, img: i.img, body: `<p>${esc(i.system.desc)}</p>` }); },
-      open: function (e, t) { game.actors.get(t.dataset.id)?.sheet.render(true); },
+      open: function (e, t) { game.actors.get(t.dataset.id)?.sheet.render({ force: true }); },
     },
   };
   get title() { return this.document.name; }
@@ -197,7 +197,7 @@ export class LootSheet extends FGSheet {
   html() { const s = this.document.system; return `<header class="fg-head"><button type="button" class="fg-portrait" data-action="portrait"><img src="${esc(this.document.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(this.document.name)}" class="fg-name"></div></header><div class="fg-scroll" data-scroll="l"><div class="fg-fields"><label>Tipo <select name="system.kind">${opt([["tesoro", "Tesoro"], ["central", "Tesoro central"], ["fisico", "Botín físico"], ["datos", "Botín de datos"]], s.kind)}</select></label><label class="chk"><input type="checkbox" name="system.locked" ${s.locked ? "checked" : ""}> Cerrado</label><label>Voluntad para abrirlo <input type="number" name="system.lockTN" value="${s.lockTN}"></label><label class="chk"><input type="checkbox" name="system.stuck" ${s.stuck ? "checked" : ""}> No se puede mover con magia</label></div></div>`; }
 }
 export class GearSheet extends Paint(ItemSheetV2) {
-  static DEFAULT_OPTIONS = { classes: ["fg-sheet", "fg-itemsheet"], position: { width: 460, height: 520 }, window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, actions: { portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation; new FP({ type: "image", current: this.document.img, callback: (p) => this.document.update({ img: p }) }).render(true); } } };
+  static DEFAULT_OPTIONS = { classes: ["fg-sheet", "fg-itemsheet"], position: { width: 460, height: 520 }, window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, actions: { portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation; new FP({ type: "image", current: this.document.img, callback: (p) => this.document.update({ img: p }) }).render({ force: true }); } } };
   get title() { return this.document.name; }
   html() {
     const i = this.document, s = i.system, g = s.game, G = GAMES[g], P = i.type === "power" ? POWER(g, s.slug) : null;

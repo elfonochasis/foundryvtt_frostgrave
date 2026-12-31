@@ -31,7 +31,7 @@ export const Paint = (Base) => class extends Base {
 };
 export class Panel extends Paint(ApplicationV2) {
   static DEFAULT_OPTIONS = { classes: ["fg-app"], tag: "div", window: { resizable: true }, position: { width: 560, height: 680 } };
-  static open(...a) { const id = this.DEFAULT_OPTIONS.id, w = foundry.applications.instances.get(id); if (w && !a.length) { w.bringToFront?.(); return w.render(true); } return new this(...a).render(true); }
+  static open(...a) { const id = this.DEFAULT_OPTIONS.id, w = foundry.applications.instances.get(id); if (w && !a.length) { w.bringToFront?.(); return w.render({ force: true }); } return new this(...a).render({ force: true }); }
   onField(t) { if (!t.name) return; this.fgs ??= {}; this.fgs[t.name] = t.type === "checkbox" ? t.checked : t.type === "number" || t.type === "range" ? Number(t.value) : t.value; this.changed?.(t.name); }
 }
 export const img = (n, alt = "") => `<img class="fg-ic" src="${n.includes("/") ? esc(n) : icon(n)}" alt="${esc(alt)}">`;

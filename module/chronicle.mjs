@@ -22,12 +22,12 @@ export class ChronicleApp extends Panel {
       mission: async function (e, t) { const m = newMission(t.dataset.k, { after: t.dataset.after ? [t.dataset.after] : [] }); this.sel = m.id; await this.patch((c) => { c.missions.push(m); }); },
       unmission: async function () { const m = this.m; if (m && (await confirm("Borrar misión", `¿Borrar «${esc(m.name)}»?`, { g: this.c.game }))) { this.sel = ""; await this.patch((c) => dropMission(c, m.id)); } },
       tell: function () { const m = this.m, s = this.sc(m); return say({ g: this.c.game, title: m.name, sub: this.c.name, img: icon("treasure-map"), tone: "turn", body: `${m.brief ? m.brief.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : ""}${s ? `<p><b>${esc(s.name)}.</b> ${esc(s.setup)}</p>` : ""}${this.reward(m)}` }); },
-      play: async function () { const m = this.m, { TableApp } = await import("./table.mjs"); if (setting("game") !== this.c.game) await game.settings.set(ID, "game", this.c.game); foundry.applications.instances.get("fg-table")?.close(); const w = new TableApp(); w.fgs.scenario = this.sc(m)?.slug ?? ""; w.fgs.mission = `${this.c.id}/${m.id}`; w.fgs.mname = m.name; if (this.c.bands.length) for (const b of w.all) w.fgs[`in-${b.id}`] = this.c.bands.includes(b.id); await w.render(true); },
+      play: async function () { const m = this.m, { TableApp } = await import("./table.mjs"); if (setting("game") !== this.c.game) await game.settings.set(ID, "game", this.c.game); foundry.applications.instances.get("fg-table")?.close(); const w = new TableApp(); w.fgs.scenario = this.sc(m)?.slug ?? ""; w.fgs.mission = `${this.c.id}/${m.id}`; w.fgs.mname = m.name; if (this.c.bands.length) for (const b of w.all) w.fgs[`in-${b.id}`] = this.c.bands.includes(b.id); await w.render({ force: true }); },
       finish: function () { return this.finish(); },
       reopen: async function () { if (await confirm("Reabrir misión", "Vuelve a estar pendiente. Las recompensas ya entregadas no se retiran.", { g: this.c.game })) await this.patch((c) => { const m = byId(c, this.sel); m.status = ""; }); },
       send: async function () { const c = this.c, used = new Set(c.missions.map((m) => m.scenario)), { download } = await import("./workshop.mjs"); download({ ...c, scenarios: customs().filter((s) => used.has(s.slug)) }, c.name); },
       bring: async function () { const { upload } = await import("./workshop.mjs"), o = await upload(), c = cleanCampaign(o, Object.keys(GAMES)); if (!c) return void (o && warn("El archivo no contiene una campaña válida.")); for (const s of (o.scenarios ?? []).map(clean).filter(Boolean)) if (!customs().some((x) => x.slug === s.slug)) await saveScenario(s); await store([...campaigns(), c]); this.cur = c.id; this.sel = c.missions[0]?.id ?? ""; info(`Campaña «${c.name}» importada.`); this.render(); },
-      band: function (e, t) { game.actors.get(t.dataset.k)?.sheet.render(true); },
+      band: function (e, t) { game.actors.get(t.dataset.k)?.sheet.render({ force: true }); },
       workshop: async function () { const w = (await import("./workshop.mjs")).WorkshopApp; w.open(); },
     },
   };
@@ -109,5 +109,5 @@ export class ChronicleApp extends Panel {
 }
 /** Al acabar la partida de una misión, abre su ficha para anotar el resultado. */
 export function hookChronicle() {
-  Hooks.on("frostgraveMissionEnd", (key) => { const [c, m] = key.split("/"), w = foundry.applications.instances.get("fg-chronicle") ?? new ChronicleApp(); w.cur = c; w.sel = m; w.editing = false; w.render(true); });
+  Hooks.on("frostgraveMissionEnd", (key) => { const [c, m] = key.split("/"), w = foundry.applications.instances.get("fg-chronicle") ?? new ChronicleApp(); w.cur = c; w.sel = m; w.editing = false; w.render({ force: true }); });
 }
