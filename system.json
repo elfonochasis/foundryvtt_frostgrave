@@ -30,5 +30,6 @@
   "url": "https://github.com/elfonochasis/foundryvtt_frostgrave",
   "manifest": "https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/system.json",
   "download": "https://github.com/elfonochasis/foundryvtt_frostgrave/releases/latest/download/frostgrave.zip",
-  "bugs": "https://github.com/elfonochasis/foundryvtt_frostgrave/issues"
+  "bugs": "https://github.com/elfonochasis/foundryvtt_frostgrave/issues",
+  "readme": "https://github.com/elfonochasis/foundryvtt_frostgrave#readme"
 }
