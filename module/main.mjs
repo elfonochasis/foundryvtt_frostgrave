@@ -25,6 +25,8 @@ const refresh = () => { for (const k of ["fg-table", "fg-workshop", "fg-chronicl
 /** Lleva las figuras de la escena al diámetro elegido sin moverlas de su centro. */
 const sized = (t) => { const w = B.widthOf(t.actor), d = ((t.width - w) * canvas.dimensions.size) / 2; return { width: w, height: w, x: Math.round(t.x + d), y: Math.round(t.y + d) }; };
 const resize = () => { if (canvas?.scene && game.users.activeGM?.id === game.user.id) canvas.scene.updateEmbeddedDocuments("Token", canvas.scene.tokens.filter((t) => t.actor?.isFigure).map((t) => ({ _id: t.id, ...sized(t) })), { [ID]: true }); };
+// Fuera de cualquier gancho: soporte.mjs registra sus ajustes en su propio «init» y dentro de este llegaría tarde.
+registrarSoporte({ id: ID, tipo: "system", titulo: "Frostgrave · Stargrave", repo: REPO });
 Hooks.once("init", () => {
   const S = (key, d) => game.settings.register(ID, key, { scope: "world", config: true, ...d });
   S("game", { name: tr("frostgrave.UI.Ambientacion"), hint: tr("frostgrave.UI.CambiaElAspectoDeLaInterfaz"), type: String, choices: Object.fromEntries(Object.values(GAMES).map((g) => [g.key, g.label])), default: "fg2", onChange: paint });
@@ -73,7 +75,6 @@ Hooks.once("init", () => {
   hookDrops();
   hookChronicle();
   game.frostgrave = { CreatorApp, TableApp, WorkshopApp, ChronicleApp, GuideApp, createTable, M, B, A, C };
-  registrarSoporte({ id: ID, tipo: "system", titulo: tr("frostgrave.UI.FrostgraveYStargrave"), repo: REPO });
 });
 Hooks.once("ready", () => {
   hookSocket();
