@@ -19,7 +19,7 @@ import { hookSocket } from "./socket.mjs";
 import { registrarSoporte } from "./soporte.mjs";
 import { t as tr } from "./i18n.mjs";
 
-const REPO = "foundryvtt_frostgrave";
+const REPO = "https://github.com/elfonochasis/foundryvtt_frostgrave";
 const paint = () => { for (const k of Object.keys(GAMES)) document.body.classList.toggle(`fg-body-${k}`, k === setting("game")); M.draw(); };
 const refresh = () => { for (const k of ["fg-table", "fg-workshop", "fg-chronicle"]) foundry.applications.instances.get(k)?.render(); };
 /** Lleva las figuras de la escena al diámetro elegido sin moverlas de su centro. */
