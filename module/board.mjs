@@ -3,6 +3,7 @@ import { ID, icon, GAMES } from "./config.mjs";
 import * as G from "./geometry.mjs";
 import { upToken, spawn } from "./socket.mjs";
 import { artFor, packArt } from "./scenery.mjs";
+import { t as tr } from "./i18n.mjs";
 
 export const ppi = () => (canvas.scene.grid.units === "in" ? canvas.dimensions.distancePixels : canvas.dimensions.size);
 export const flag = (d) => d?.flags?.[ID] ?? {};
@@ -117,7 +118,7 @@ export function sight(from, target, { shooter = null, game: g = "fg2", limit = 9
     if (!n) continue;
     if (tall) hits.forEach((h, i) => (cut[i] ||= h));
     if (own) continue;
-    if (G.shapeDist(T, p) <= T.r + 0.15) { const c = p.cover === "ligera" || n < 3 ? 2 : p.height && !p.block ? 2 : 4; if (c > cover) cover = c; why.push(c === 4 ? "Cobertura pesada" : "Cobertura ligera"); }
+    if (G.shapeDist(T, p) <= T.r + 0.15) { const c = p.cover === "ligera" || n < 3 ? 2 : p.height && !p.block ? 2 : 4; if (c > cover) cover = c; why.push(c === 4 ? tr("frostgrave.UI.CoberturaPesada") : tr("frostgrave.UI.CoberturaLigera")); }
     else if (hits[2] || n >= 3) inter++;
   }
   lines.forEach((l, i) => (cut[i] ||= wallHit(from, l)));
@@ -144,7 +145,7 @@ export const seesPoint = (a, p) => { const A = posOf(a), ps = pieces().filter((q
 /* ───────── Herramientas sobre el lienzo ───────── */
 let active = null;
 export const cancelTool = () => active?.(null);
-const label = (txt, x, y, color) => { const t = new PIXI.Text(txt, { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: Math.max(18, 22 / (canvas.stage?.scale?.x || 1)), fill: color, stroke: 0x000000, strokeThickness: 5 }); t.anchor.set(0.5, 1.4); t.position.set(x, y); return t; };
+const label = (txt, x, y, color) => { const t = new PIXI.Text(txt, { fontFamily: tr("frostgrave.UI.SignikaSansSerif"), fontWeight: "bold", fontSize: Math.max(18, 22 / (canvas.stage?.scale?.x || 1)), fill: color, stroke: 0x000000, strokeThickness: 5 }); t.anchor.set(0.5, 1.4); t.position.set(x, y); return t; };
 /** Bucle de colocación. draw(g, p, add) pinta; click(p, ev) devuelve un resultado, o undefined para seguir. */
 function tool({ hint, draw, click, back, press }) {
   cancelTool();
@@ -195,7 +196,7 @@ export function planner(d, { budget, free = false, reject }) {
     for (const o of foes) { const L = G.dist(q, o); if (L < A.r + o.r + 0.35) { q = L < 0.01 ? { x: o.x + A.r + o.r, y: o.y } : G.toward(o, q, A.r + o.r + 0.02); snap = o; } }
     cut[cut.length - 1] = q;
     const hit = others.find((o) => !foes.some((x) => x.id === o.id) && G.dist(q, o) < A.r + o.r - 0.05), off = !G.inShape(q, { poly: [{ x: table().x0, y: table().y0 }, { x: table().x1, y: table().y0 }, { x: table().x1, y: table().y1 }, { x: table().x0, y: table().y1 }] });
-    return { points: cut, cost: Math.min(budget, G.pathCost(cut, T, opts).cost), end: q, contact: !!snap, off, why: hit ? "Ahí ya hay una figura" : G.pathCost(cut, T, opts).blocked && !free ? "Paso cerrado" : reject?.(q, { contact: !!snap, off }) ?? null };
+    return { points: cut, cost: Math.min(budget, G.pathCost(cut, T, opts).cost), end: q, contact: !!snap, off, why: hit ? tr("frostgrave.UI.AhiYaHayUnaFigura") : G.pathCost(cut, T, opts).blocked && !free ? tr("frostgrave.UI.PasoCerrado") : reject?.(q, { contact: !!snap, off }) ?? null };
   };
   return { plan, A, k, color, foes };
 }
@@ -204,7 +205,7 @@ export function pathTool(d, { budget, free = false, title = "Movimiento", reject
   let pts = [A], cur = null;
   const plan = (p) => P(p, pts);
   return tool({
-    hint: `${title}: clic para terminar · Mayús + clic añade un giro · clic derecho deshace · Esc cancela`,
+    hint: tr("frostgrave.UI.TitleClicParaTerminarMayusClic", { title }),
     draw: (g, p, add) => {
       cur = plan(p);
       const red = 0xff4433, c = cur.why ? red : color;
@@ -215,18 +216,18 @@ export function pathTool(d, { budget, free = false, title = "Movimiento", reject
       for (const [w, col] of [[10, 0x05080a], [5, c]]) { g.lineStyle(w, col, 1).moveTo(A.x * k, A.y * k); for (const q of cur.points.slice(1)) g.lineTo(q.x * k, q.y * k); }
       for (const q of pts.slice(1)) g.lineStyle(2, 0xffffff, 1).beginFill(c, 1).drawCircle(q.x * k, q.y * k, 5).endFill();
       g.lineStyle(4, c, 1).beginFill(c, 0.35).drawCircle(cur.end.x * k, cur.end.y * k, A.r * k).endFill();
-      add(label(cur.why ?? `${cur.cost.toFixed(1)}″ de ${budget}″${cur.contact ? " · ¡combate!" : cur.off ? " · fuera de la mesa" : ""}`, cur.end.x * k, cur.end.y * k - A.r * k, cur.why ? 0xff8877 : 0xffffff));
+      add(label(cur.why ?? tr("frostgrave.UI.PDeBudgetP2", { p: cur.cost.toFixed(1), budget, p2: cur.contact ? tr("frostgrave.UI.Combate") : cur.off ? tr("frostgrave.UI.FueraDeLaMesa") : "" }), cur.end.x * k, cur.end.y * k - A.r * k, cur.why ? 0xff8877 : 0xffffff));
     },
     click: (p, e) => { cur = plan(p); if (cur.why) return void ui.notifications.warn(cur.why); if (e.shiftKey && !straight && cur.cost < budget - 0.05 && !cur.contact) { pts = cur.points; return; } return cur; },
     back: () => { if (pts.length < 2) return false; pts = pts.slice(0, -1); return true; },
   });
 }
 /** Elige un punto a cierta distancia, con una plantilla circular. */
-export function pointTool(d, { range = 24, rad = 0.5, title = "Elige un punto", los = false, color, reject }) {
+export function pointTool(d, { range = 24, rad = 0.5, title = tr("frostgrave.UI.EligeUnPunto"), los = false, color, reject }) {
   const A = posOf(d), k = ppi(), c = hex(color ?? colorOf(d.actor.system.game));
-  const bad = (p) => (G.dist(A, p) - A.r > range + 0.01 ? "Fuera de alcance" : los && !seesPoint(d, p) ? "Sin línea de visión" : (reject?.(p) ?? null));
+  const bad = (p) => (G.dist(A, p) - A.r > range + 0.01 ? tr("frostgrave.UI.FueraDeAlcance") : los && !seesPoint(d, p) ? tr("frostgrave.UI.SinLineaDeVision") : (reject?.(p) ?? null));
   return tool({
-    hint: `${title}: clic para colocar · Esc cancela`,
+    hint: tr("frostgrave.UI.TitleClicParaColocarEscCancela", { title }),
     draw: (g, p, add) => {
       const why = bad(p), q = why ? 0xff4433 : c;
       if (range < 90) g.lineStyle(2, c, 0.6).beginFill(c, 0.04).drawCircle(A.x * k, A.y * k, (range + A.r) * k).endFill();
@@ -240,15 +241,15 @@ export function pointTool(d, { range = 24, rad = 0.5, title = "Elige un punto", 
   });
 }
 /** Coloca una pieza alargada: primer clic, el centro; segundo, la orientación. */
-export function lineTool(d, { l, w, range = 24, title = "Coloca la pieza" }) {
+export function lineTool(d, { l, w, range = 24, title = tr("frostgrave.UI.ColocaLaPieza") }) {
   const A = posOf(d), k = ppi(), c = hex(colorOf(d.actor.system.game));
   let at = null;
   const near = (poly) => G.shapeDist(A, { poly }) - A.r <= range + 0.01;
   const poly = (p) => (at ? G.box(at, l, w, (Math.atan2(p.y - at.y, p.x - at.x) * 180) / Math.PI) : G.box(p, l, w, 0));
   return tool({
-    hint: `${title}: primer clic, el centro · segundo, la orientación · clic derecho deshace`,
+    hint: tr("frostgrave.UI.TitlePrimerClicElCentroSegundo", { title }),
     draw: (g, p) => { const P = poly(p), ok = near(P); g.lineStyle(2, c, 0.5).drawCircle(A.x * k, A.y * k, Math.min(range, 40) * k + A.r * k); g.lineStyle(4, ok ? c : 0xff4433, 1).beginFill(ok ? c : 0xff4433, 0.35).drawPolygon(P.flatMap((q) => [q.x * k, q.y * k])).endFill(); },
-    click: (p) => { if (!at) { at = p; return; } const P = poly(p); return near(P) ? { poly: P, at } : void ui.notifications.warn("Fuera de alcance"); },
+    click: (p) => { if (!at) { at = p; return; } const P = poly(p); return near(P) ? { poly: P, at } : void ui.notifications.warn(tr("frostgrave.UI.FueraDeAlcance")); },
     back: () => { if (!at) return false; at = null; return true; },
   });
 }
@@ -257,7 +258,7 @@ export function stampTool({ make, put, title }) {
   const k = ppi(), c = hex(colorOf(game.settings.get(ID, "game")));
   let deg = 0, size = 1;
   return tool({
-    hint: `${title}: clic coloca · R gira · + y − cambian el tamaño · Esc termina`,
+    hint: tr("frostgrave.UI.TitleClicColocaRGiraY", { title }),
     draw: (g, p, add) => {
       const P = make(p, deg, size);
       for (const poly of P) g.lineStyle(4, 0xffffff, 1).beginFill(c, 0.45).drawPolygon(poly.flatMap((q) => [q.x * k, q.y * k])).endFill();
@@ -271,7 +272,7 @@ export function stampTool({ make, put, title }) {
 /** Goma: cada clic borra la pieza o el contador que haya debajo. */
 export function eraseTool(kill) {
   const k = ppi(), at = (p) => pieces().findLast((x) => G.inShape(p, x)) ?? null;
-  return tool({ hint: "Goma: clic borra la pieza · Esc termina", draw: (g, p) => { const x = at(p); if (x) g.lineStyle(5, 0xff4433, 1).beginFill(0xff4433, 0.45).drawPolygon(x.poly.flatMap((q) => [q.x * k, q.y * k])).endFill(); else g.lineStyle(3, 0xff4433, 1).drawCircle(p.x * k, p.y * k, 0.3 * k); }, click: (p) => void (at(p) && kill(at(p).doc)) });
+  return tool({ hint: tr("frostgrave.UI.GomaClicBorraLaPiezaEsc"), draw: (g, p) => { const x = at(p); if (x) g.lineStyle(5, 0xff4433, 1).beginFill(0xff4433, 0.45).drawPolygon(x.poly.flatMap((q) => [q.x * k, q.y * k])).endFill(); else g.lineStyle(3, 0xff4433, 1).drawCircle(p.x * k, p.y * k, 0.3 * k); }, click: (p) => void (at(p) && kill(at(p).doc)) });
 }
 /** Plantilla de lanzallamas del manual. */
 export function flameTool(d, { title = "Lanzallamas", avoid = null } = {}) {
@@ -279,13 +280,13 @@ export function flameTool(d, { title = "Lanzallamas", avoid = null } = {}) {
   const make = (p) => { const deg = (Math.atan2(p.y - A.y, p.x - A.x) * 180) / Math.PI, o = G.polar(A, deg, A.r); return { deg, poly: G.flame(o, deg) }; };
   const clash = (f) => avoid && Math.abs(((f.deg - avoid.deg + 540) % 360) - 180) < 21;
   return tool({
-    hint: `${title}: apunta y haz clic · Esc cancela`,
+    hint: tr("frostgrave.UI.TitleApuntaYHazClicEsc", { title }),
     draw: (g, p) => {
       const f = make(p), c = clash(f) ? 0xff4433 : 0xff8a1f;
       g.lineStyle(3, 0xffe08a, 1).beginFill(c, 0.45).drawPolygon(f.poly.flatMap((q) => [q.x * k, q.y * k])).endFill();
       for (const t of flameHits(d, f.poly)) { const z = posOf(t); g.lineStyle(3, 0xffffff, 1).drawCircle(z.x * k, z.y * k, z.r * k + 3); }
     },
-    click: (p) => { const f = make(p); return clash(f) ? void ui.notifications.warn("Las plantillas no pueden solaparse") : f; },
+    click: (p) => { const f = make(p); return clash(f) ? void ui.notifications.warn(tr("frostgrave.UI.LasPlantillasNoPuedenSolaparse")) : f; },
   });
 }
 /** Figuras tocadas por la plantilla que no estén tapadas del todo por terreno sólido. */
@@ -324,7 +325,7 @@ export function badge(token) {
   ring(R * 0.95, u * 0.15, 0x05080a);
   ring(R * 0.95, u * 0.09, col, s.act.done ? 0.55 : 1);
   if (active_ === id) { ring(R * 1.2, u * 0.13, 0x05080a); ring(R * 1.2, u * 0.08, 0xffffff); } else if (ready_.has(id)) { ring(R * 1.13, u * 0.07, 0x05080a); ring(R * 1.13, u * 0.035, 0xffffff); }
-  const hp = s.health.value / s.health.max, hc = hp > 0.6 ? 0x7be38b : hp > 0.3 ? 0xffc93c : 0xff6a55, txt = box.addChild(new PIXI.Text(String(s.health.value), { fontFamily: "Signika, sans-serif", fontWeight: "bold", fontSize: u * 0.29, fill: 0x05080a }));
+  const hp = s.health.value / s.health.max, hc = hp > 0.6 ? 0x7be38b : hp > 0.3 ? 0xffc93c : 0xff6a55, txt = box.addChild(new PIXI.Text(String(s.health.value), { fontFamily: tr("frostgrave.UI.SignikaSansSerif"), fontWeight: "bold", fontSize: u * 0.29, fill: 0x05080a }));
   txt.resolution = 3;
   const pw = Math.max(u * 0.36, txt.width + u * 0.16), ph = u * 0.31;
   g.lineStyle(u * 0.045, 0x05080a, 1).beginFill(hc).drawRoundedRect(x - pw / 2, h * 0.98 - ph / 2, pw, ph, ph / 2).endFill();

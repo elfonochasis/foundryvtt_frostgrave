@@ -110,6 +110,10 @@ Todo se mide en pulgadas a 100 píxeles por pulgada. Las peanas son de 32 mm (1,
 - **Escudo normal (Stargrave)**: está en la tabla de armaduras, pero el manual dice que no aporta nada. No se incluye.
 - **Empates de iniciativa**: se resuelven al azar en lugar de repetir la tirada.
 
+## Traducir
+
+Todo el texto del sistema está en `lang/es.json`. Para traducirlo, copia ese archivo como `lang/xx.json` (con el código del idioma), traduce los textos sin tocar las claves ni lo que va entre llaves, como `{nombre}`, y añádelo a `languages` en `system.json`. Los pasos y detalles están en la [wiki](https://github.com/elfonochasis/foundryvtt_frostgrave/wiki/Traducir). Las traducciones son bienvenidas como *pull request*.
+
 ## Desarrollo
 
 ```

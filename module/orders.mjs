@@ -5,6 +5,7 @@ import * as B from "./board.mjs";
 import * as A from "./actions.mjs";
 import * as M from "./match.mjs";
 import { warn } from "./ui.mjs";
+import { registraDatos } from "./i18n.mjs";
 
 export const ORDERS = {
   "": ["Sin orden", "position-marker", "La llevas tú."],
@@ -70,3 +71,5 @@ export async function runOrders() {
   if (!list().length) return warn(`Nadie con órdenes puede activarse. Dalas en el panel de ${GAMES[m.game].band.toLowerCase()}.`);
   for (let i = 0, last = null; i < 20; i++) { const t = list()[0]; if (!t || t.id === last || M.nowBand() !== side || M.get().phase !== m.phase) break; last = t.id; if (m.phase < 2 && M.get().used >= M.quota(side, m.phase)) break; if (!(await runOrder(t))) break; }
 }
+
+registraDatos({ ORDERS });

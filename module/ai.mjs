@@ -7,6 +7,7 @@ import * as A from "./actions.mjs";
 import * as M from "./match.mjs";
 import { say, setting } from "./ui.mjs";
 import { up, delToken } from "./socket.mjs";
+import { t as tr } from "./i18n.mjs";
 
 const nm = (t) => t.name || t.actor.name;
 const tk = (id) => canvas.scene.tokens.get(id) ?? null;
@@ -53,7 +54,7 @@ async function charge(t, foe, budget) {
 }
 async function wander(t, budget) {
   const tp = targetPoint(t), p = B.posOf(t);
-  if (tp && G.dist(p, tp) > 0.6) { await say({ actor: t.actor, title: nm(t), body: "<p>Avanza hacia el punto objetivo.</p>" }); return moveBy(t, await path(t, { ...tp, id: "" }, budget)); }
+  if (tp && G.dist(p, tp) > 0.6) { await say({ actor: t.actor, title: nm(t), body: `<p>${tr("frostgrave.UI.AvanzaHaciaElPuntoObjetivo")}</p>` }); return moveBy(t, await path(t, { ...tp, id: "" }, budget)); }
   const deg = Math.random() * 360, W = B.walls(), T = B.terrain().filter((x) => x.solid || x.height || x.block), others = B.figures().filter((o) => o.id !== t.id).map(B.posOf), fly = B.moveOpts(t.actor).fly;
   let end = p, left = budget;
   for (let d = 0.2; left > 0; d += 0.2) {
@@ -64,7 +65,7 @@ async function wander(t, budget) {
     if (G.dist(c, q) > 0.01 || W.some(([u, v]) => G.segHit(p, q, u, v)) || (!fly && T.some((s) => G.shapeDist(q, s) < p.r * 0.8 && G.shapeDist(p, s) >= p.r * 0.8)) || others.some((o) => G.dist(q, o) < p.r + o.r)) break;
     end = q;
   }
-  await say({ actor: t.actor, title: nm(t), body: `<p>Vaga ${G.dist(p, end).toFixed(1)}″ sin rumbo.</p>`, img: icon("paw-print") });
+  await say({ actor: t.actor, title: nm(t), body: `<p>${tr("frostgrave.UI.VagaPSinRumbo", { p: G.dist(p, end).toFixed(1) })}</p>`, img: icon("paw-print") });
   await moveBy(t, [p, end]);
   const hit = B.engaged(t);
   if (hit.length) await A.contact(t);
@@ -76,7 +77,7 @@ async function volley(t, list) {
   for (const [i, x] of list.slice(0, Math.max(1, n)).entries()) {
     if (!tk(x.t.id) || !tk(t.id)) continue;
     const atk = A.attackOf(a, w);
-    if (i) atk.parts.push(["Disparos múltiples", -2]);
+    if (i) atk.parts.push([tr("frostgrave.UI.DisparosMultiples"), -2]);
     const tg = await A.randomInMelee(x.t, a.system.game), r = await A.shot(t, tg, atk);
     if (r.jam) { await up(w, { "system.jammed": true }); break; }
   }

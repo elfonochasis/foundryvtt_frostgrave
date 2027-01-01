@@ -1,5 +1,6 @@
 /** Los cambios sobre documentos ajenos los aplica el director conectado; también sirve para preguntar a otro jugador. */
 import { ID } from "./config.mjs";
+import { t as tr } from "./i18n.mjs";
 const wait = new Map();
 const own = (o) => Object.fromEntries(Object.entries(foundry.utils.flattenObject(o)).filter(([k]) => k.startsWith("system.") || k === "name"));
 const GM = {
@@ -9,7 +10,7 @@ const GM = {
   delItems: async ({ uuid, ids }) => { const a = await fromUuid(uuid), ok = ids.filter((i) => a?.items?.has(i)); if (ok.length) await a.deleteEmbeddedDocuments("Item", ok); },
   token: async ({ uuid, data, opts }) => { const t = await fromUuid(uuid); if (t?.documentName !== "Token") return; const { x, y, elevation, hidden } = data; await t.update(Object.fromEntries(Object.entries({ x, y, elevation, hidden }).filter(([, v]) => v !== undefined)), { [ID]: true, ...opts }); },
   delToken: async ({ uuid }) => { const t = await fromUuid(uuid); if (t?.documentName === "Token") await t.delete(); },
-  spawn: async ({ sceneId, type, data }) => (["Token", "Drawing"].includes(type) ? (await game.scenes.get(sceneId)?.createEmbeddedDocuments(type, data))?.map((d) => d.uuid) : null),
+  spawn: async ({ sceneId, type, data }) => ([tr("frostgrave.UI.Token"), tr("frostgrave.UI.Drawing")].includes(type) ? (await game.scenes.get(sceneId)?.createEmbeddedDocuments(type, data))?.map((d) => d.uuid) : null),
   delDrawing: async ({ uuid }) => { const t = await fromUuid(uuid); if (t?.documentName === "Drawing" && t.flags?.[ID]) await t.delete(); },
   message: async ({ id, content }) => { const m = game.messages.get(id); if (m?.flags?.[ID]) await m.update({ content }); },
   match: async ({ data }) => { const { setMatch } = await import("./match.mjs"); await setMatch(data); },
@@ -32,7 +33,7 @@ export function hookSocket() {
 const send = (msg, ms) => new Promise((res) => { const id = foundry.utils.randomID(); wait.set(id, res); setTimeout(() => { if (wait.delete(id)) res(null); }, ms); game.socket.emit(`system.${ID}`, { id, from: game.user.id, ...msg }); });
 export async function asGM(action, payload) {
   if (game.user.isGM) return GM[action](payload);
-  if (!game.users.activeGM) { ui.notifications.warn("Hace falta un director conectado para aplicar este cambio."); return null; }
+  if (!game.users.activeGM) { ui.notifications.warn(tr("frostgrave.UI.HaceFaltaUnDirectorConectadoPara")); return null; }
   return send({ action, payload }, 15000);
 }
 /** Pregunta al jugador que lleva la figura; si no está, decide este cliente. */

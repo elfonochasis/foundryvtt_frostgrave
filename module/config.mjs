@@ -4,6 +4,7 @@ import * as SG from "./data/stargrave.mjs";
 import { SPELLS, SCHOOLS, penalty, randomSpell } from "./data/spells.mjs";
 import { SCENARIOS, scenariosOf } from "./data/scenarios.mjs";
 import { apprenticeStats } from "./rules.mjs";
+import { registraDatos } from "./i18n.mjs";
 
 export const ID = "frostgrave";
 export const icon = (n) => `systems/${ID}/icons/${n}.svg`;
@@ -156,3 +157,5 @@ export function casterData(g, role, { name, school, stats, powers = [], items = 
 }
 export const lootData = (kind) => ({ name: { central: "Tesoro central", tesoro: "Tesoro", datos: "Botín de datos", fisico: "Botín físico" }[kind], type: "loot", img: tokenArt("loot", kind), prototypeToken: { name: "", actorLink: false, width: 0.8, height: 0.8, disposition: 0, displayName: 0, displayBars: 0, texture: { src: tokenArt("loot", kind) }, sight: { enabled: false } }, system: { kind } });
 export { apprenticeStats };
+
+registraDatos({ LETTERS, FGBASE, GAMES, KINDS });

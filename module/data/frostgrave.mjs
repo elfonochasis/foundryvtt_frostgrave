@@ -1,3 +1,4 @@
+import { registraDatos, D } from "../i18n.mjs";
 /** Datos de Frostgrave: fg1 = primera edición, fg2 = segunda edición. Perfil: [Movimiento, Combate, Disparo, Armadura, Voluntad, Salud]. */
 
 /* ───────── Armas y armaduras ───────── */
@@ -165,9 +166,9 @@ export const CREATURES = {
 const enc = (s) => s.split(" ").map((x) => { const [k, n] = x.split(":"); return [[k, Number(n ?? 1)]]; });
 export const ENCOUNTERS = {
   fg2: [
-    enc("esqueleto esqueleto:2 esqueletoArmado zombi zombi:2 necrofago oso jabali rata rata:2 rata:4 arana leopardo perroSalvaje perroSalvaje:2 lobo lobo:2 constructoP diablillo sapoHielo"),
-    enc("esqueletoArmado:2 necrofago necrofago:2 espectro oso oso jabali jabali arana arana:2 leopardo gorila lobo:2 constructoM demonioMenor sapoHielo sapoHielo:2 troll gusano hombreLobo"),
-    enc("esqueletoArmado:3 necrofago necrofago:2 necrofago:2 espectro espectro vampiro gorila gorila constructoG constructoG demonioMenor demonioMenor giganteHielo troll troll troll:2 hombreLobo gusano gusano"),
+    enc(D("frostgrave.Datos._.EsqueletoEsqueleto2EsqueletoarmadoZombiZ", "esqueleto esqueleto:2 esqueletoArmado zombi zombi:2 necrofago oso jabali rata rata:2 rata:4 arana leopardo perroSalvaje perroSalvaje:2 lobo lobo:2 constructoP diablillo sapoHielo")),
+    enc(D("frostgrave.Datos._.Esqueletoarmado2NecrofagoNecrofago2Espec", "esqueletoArmado:2 necrofago necrofago:2 espectro oso oso jabali jabali arana arana:2 leopardo gorila lobo:2 constructoM demonioMenor sapoHielo sapoHielo:2 troll gusano hombreLobo")),
+    enc(D("frostgrave.Datos._.Esqueletoarmado3NecrofagoNecrofago2Necro", "esqueletoArmado:3 necrofago necrofago:2 necrofago:2 espectro espectro vampiro gorila gorila constructoG constructoG demonioMenor demonioMenor giganteHielo troll troll troll:2 hombreLobo gusano gusano")),
   ],
 };
 ENCOUNTERS.fg1 = ENCOUNTERS.fg2;
@@ -225,7 +226,7 @@ export const POTIONS = {
 /* Armas y armaduras mágicas: [tipo base, bonificación, compra, venta] por orden de tirada */
 export const MAGIC = {
   fg2: [["armaMano", { dmg: 1 }, 300, 125], ["armaMano", { fight: 1 }, 500, 200], ["armaMano", { will: 2 }, 300, 125], ["armaDosManos", { dmg: 1 }, 300, 125], ["armaDosManos", { fight: 1 }, 500, 200], ["armaDosManos", { will: 2 }, 300, 125], ["arco", { dmg: 1 }, 300, 125], ["arco", { shoot: 1 }, 600, 250], ["ballesta", { dmg: 1 }, 300, 125], ["ballesta", { shoot: 1 }, 600, 250], ["daga", { fight: 1 }, 400, 200], ["daga", { dmg: 1 }, 400, 150], ["daga", { dmg: 2 }, 500, 200], ["armaduraLigera", { armour: 1 }, 600, 200], ["armaduraPesada", { elem: 1 }, 800, 300], ["Anillo de protección", { armour: 1 }, 600, 250, "ring"], ["Capa de protección", { armour: 1 }, 600, 250, "cape"], ["Capa de la noche", { elem: 1 }, 500, 200, "cape"], ["baston", { fight: 1 }, 300, 125], ["escudo", { armour: 1 }, 700, 250]],
-  fg1: [["armaMano", { fight: 1 }, 300], ["armaMano", { fight: 2 }, 500], ["armaMano", { dmg: 2 }, 300], ["armaDosManos", { fight: 1 }, 300], ["armaDosManos", { dmg: 1 }, 200], ["armaDosManos", { dmg: 2 }, 400], ["arco", { shoot: 1 }, 300], ["arco", { dmg: 2 }, 300], ["ballesta", { shoot: 1 }, 300], ["ballesta", { dmg: 2 }, 300], ["daga", { fight: 1 }, 300], ["daga", { dmg: 1 }, 200], ["daga", { dmg: 2 }, 300], ["armaduraLigera", { armour: 1 }, 300], ["armaduraPesada", { armour: 1 }, 400], ["Anillo de protección", { armour: 1 }, 400, 0, "ring"], ["Capa de protección", { armour: 1 }, 400, 0, "cape"], ["baston", { fight: 1 }, 200], ["baston", { dmg: 2 }, 200], ["escudo", { armour: 1 }, 400]].map((r) => { const c = [...r]; c[3] = r[2] / 2; return c; }),
+  fg1: [["armaMano", { fight: 1 }, 300], ["armaMano", { fight: 2 }, 500], ["armaMano", { dmg: 2 }, 300], ["armaDosManos", { fight: 1 }, 300], ["armaDosManos", { dmg: 1 }, 200], ["armaDosManos", { dmg: 2 }, 400], ["arco", { shoot: 1 }, 300], ["arco", { dmg: 2 }, 300], ["ballesta", { shoot: 1 }, 300], ["ballesta", { dmg: 2 }, 300], ["daga", { fight: 1 }, 300], ["daga", { dmg: 1 }, 200], ["daga", { dmg: 2 }, 300], ["armaduraLigera", { armour: 1 }, 300], ["armaduraPesada", { armour: 1 }, 400], [D("frostgrave.Datos._.AnilloDeProteccion", "Anillo de protección"), { armour: 1 }, 400, 0, "ring"], [D("frostgrave.Datos._.CapaDeProteccion", "Capa de protección"), { armour: 1 }, 400, 0, "cape"], ["baston", { fight: 1 }, 200], ["baston", { dmg: 2 }, 200], ["escudo", { armour: 1 }, 400]].map((r) => { const c = [...r]; c[3] = r[2] / 2; return c; }),
 };
 /* Objetos mágicos: [clave, nombre, compra, venta, resumen, datos, icono] por orden de tirada */
 export const ITEMS = {
@@ -365,3 +366,5 @@ export const XP = {
   fg1: { cap: 0, rows: [["hechizo", 10, "Hechizo lanzado con éxito por el mago o su aprendiz"], ["bajaSoldado", 40, "Soldado enemigo que el mago deja fuera de combate en persona"], ["bajaSegundo", 80, "Aprendiz enemigo que el mago deja fuera de combate en persona"], ["bajaLider", 150, "Mago enemigo que el mago deja fuera de combate en persona"], ["tesoro", 50, "Tesoro recuperado por la banda"]] },
 };
 export const LEVELUP = { fg2: { fight: 5, shoot: 5, will: 8, health: 20, min: 5 }, fg1: { fight: 5, shoot: 5, will: 8, health: 20, min: 5 } };
+
+registraDatos({ GEAR, SOLDIERS, TRAITS, CREATURES, ENCOUNTERS, POTIONS, MAGIC, ITEMS, BASES, RESOURCES, INJURIES, XP });

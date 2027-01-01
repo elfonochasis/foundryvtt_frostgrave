@@ -1,3 +1,4 @@
+import "./i18n-simulado.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanCampaign, columns, dropMission, loops, newCampaign, newMission, stateOf } from "../module/adventure.mjs";
