@@ -10,12 +10,15 @@ import { isActive, canTranscend } from "./special.mjs";
 import { confirm, say, pick, warn, number, setting, ask } from "./ui.mjs";
 import { CreatorApp } from "./creator.mjs";
 import { t as tr } from "./i18n.mjs";
+import { delFormulario } from "./guardado.mjs";
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 
 const itemOf = (s, t) => s.document.items.get(t.closest("[data-item-id]")?.dataset.itemId);
 const tokenFor = (d) => (canvas.ready ? B.tokenOf(d) : null) ?? warn("Coloca la figura en la mesa.");
 const pip = (v, n) => Array.from({ length: Math.min(12, n) }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("");
 class FGSheet extends Paint(ActorSheetV2) {
+  /** Lo que el esquema rechazaría se ajusta o se queda como estaba: un solo valor malo no puede dejar la hoja sin guardar. */
+  _processFormData(ev, form, fd) { return delFormulario(this, super._processFormData(ev, form, fd)); }
   static DEFAULT_OPTIONS = {
     classes: ["fg-sheet"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false },
     actions: {
@@ -198,6 +201,8 @@ export class LootSheet extends FGSheet {
   html() { const s = this.document.system; return `<header class="fg-head"><button type="button" class="fg-portrait" data-action="portrait"><img src="${esc(this.document.img)}" alt=""></button><div class="fg-id"><input type="text" name="name" value="${esc(this.document.name)}" class="fg-name"></div></header><div class="fg-scroll" data-scroll="l"><div class="fg-fields"><label>${tr("frostgrave.UI.Tipo")} <select name="system.kind">${opt([["tesoro", "Tesoro"], ["central", tr("frostgrave.UI.TesoroCentral")], ["fisico", tr("frostgrave.UI.BotinFisico")], ["datos", tr("frostgrave.UI.BotinDeDatos")]], s.kind)}</select></label><label class="chk"><input type="checkbox" name="system.locked" ${s.locked ? "checked" : ""}> ${tr("frostgrave.UI.Cerrado")}</label><label>${tr("frostgrave.UI.VoluntadParaAbrirlo")} <input type="number" name="system.lockTN" value="${s.lockTN}"></label><label class="chk"><input type="checkbox" name="system.stuck" ${s.stuck ? "checked" : ""}> ${tr("frostgrave.UI.NoSePuedeMoverConMagia")}</label></div></div>`; }
 }
 export class GearSheet extends Paint(ItemSheetV2) {
+  /** Lo que el esquema rechazaría se ajusta o se queda como estaba: un solo valor malo no puede dejar la hoja sin guardar. */
+  _processFormData(ev, form, fd) { return delFormulario(this, super._processFormData(ev, form, fd)); }
   static DEFAULT_OPTIONS = { classes: ["fg-sheet", "fg-itemsheet"], position: { width: 460, height: 520 }, window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, actions: { portrait: function () { const FP = foundry.applications.apps.FilePicker.implementation; new FP({ type: "image", current: this.document.img, callback: (p) => this.document.update({ img: p }) }).render({ force: true }); } } };
   get title() { return this.document.name; }
   html() {
