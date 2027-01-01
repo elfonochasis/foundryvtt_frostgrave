@@ -17,6 +17,7 @@ import * as C from "./campaign.mjs";
 import { hookChat, hookDice, theme, setting } from "./ui.mjs";
 import { hookSocket } from "./socket.mjs";
 import { registrarSoporte } from "./soporte.mjs";
+import { t as tr } from "./i18n.mjs";
 
 const REPO = "foundryvtt_frostgrave";
 const paint = () => { for (const k of Object.keys(GAMES)) document.body.classList.toggle(`fg-body-${k}`, k === setting("game")); M.draw(); };
@@ -26,17 +27,17 @@ const sized = (t) => { const w = B.widthOf(t.actor), d = ((t.width - w) * canvas
 const resize = () => { if (canvas?.scene && game.users.activeGM?.id === game.user.id) canvas.scene.updateEmbeddedDocuments("Token", canvas.scene.tokens.filter((t) => t.actor?.isFigure).map((t) => ({ _id: t.id, ...sized(t) })), { [ID]: true }); };
 Hooks.once("init", () => {
   const S = (key, d) => game.settings.register(ID, key, { scope: "world", config: true, ...d });
-  S("game", { name: "Ambientación", hint: "Cambia el aspecto de la interfaz, el chat y los dados. Cada hoja conserva el estilo de su propio juego.", type: String, choices: Object.fromEntries(Object.values(GAMES).map((g) => [g.key, g.label])), default: "fg2", onChange: paint });
-  S("creatures", { name: "Criaturas", hint: "Automáticas: el sistema las mueve y ataca siguiendo sus reglas. Asistidas: se detiene antes de cada una para que confirmes. Manuales: las lleva el director.", type: String, choices: { auto: "Automáticas", asistido: "Asistidas", manual: "Manuales" }, default: "auto" });
-  S("encounters", { name: "Encuentros aleatorios", hint: "Regla opcional: criaturas errantes al recoger tesoros.", type: Boolean, default: true });
-  S("crits", { name: "Críticos", hint: "Regla opcional: un 20 natural en combate o disparo es un golpe crítico.", type: Boolean, default: true });
-  S("wounds", { name: "Heridas en Frostgrave", hint: "Regla opcional: con 4 de Salud o menos la figura queda herida. En Stargrave se aplica siempre.", type: Boolean, default: true, onChange: () => { for (const a of game.actors) a.isFigure && a.reset(); } });
-  S("blackMarket", { name: "Mercado negro en Frostgrave", hint: "Regla opcional: la oferta de objetos se tira tras cada partida en lugar de comprar a la carta.", type: Boolean, default: false });
-  S("autoEnd", { scope: "client", name: "Terminar solo", hint: "Acaba la activación cuando no quedan acciones.", type: Boolean, default: false });
-  S("fastShots", { scope: "client", name: "Disparo rápido", hint: "Si solo hay un blanco posible, dispara sin preguntar.", type: Boolean, default: false });
-  S("fastAI", { name: "Criaturas veloces", hint: "Reduce la pausa entre las criaturas automáticas.", type: Boolean, default: false });
-  S("badges", { scope: "client", name: "Anillos en las fichas", hint: "Color de banda, Salud y estados alrededor de cada figura.", type: Boolean, default: true, onChange: () => B.refreshBadges() });
-  S("base", { name: "Peanas", hint: "Los manuales admiten peanas de 25 a 32 mm. La mayor se ve mejor; cambia el tamaño de las figuras de la escena abierta.", type: String, choices: { 32: "32 mm (1,25″)", 28: "28 mm (1,1″)", 25: "25 mm (1″)" }, default: "32", onChange: resize });
+  S("game", { name: tr("frostgrave.UI.Ambientacion"), hint: tr("frostgrave.UI.CambiaElAspectoDeLaInterfaz"), type: String, choices: Object.fromEntries(Object.values(GAMES).map((g) => [g.key, g.label])), default: "fg2", onChange: paint });
+  S("creatures", { name: tr("frostgrave.UI.Criaturas"), hint: tr("frostgrave.UI.AutomaticasElSistemaLasMueveY"), type: String, choices: { auto: tr("frostgrave.UI.Automaticas"), asistido: tr("frostgrave.UI.Asistidas"), manual: tr("frostgrave.UI.Manuales") }, default: "auto" });
+  S("encounters", { name: tr("frostgrave.UI.EncuentrosAleatorios"), hint: tr("frostgrave.UI.ReglaOpcionalCriaturasErrantesAlRecoger"), type: Boolean, default: true });
+  S("crits", { name: tr("frostgrave.UI.Criticos"), hint: tr("frostgrave.UI.ReglaOpcionalUn20NaturalEn"), type: Boolean, default: true });
+  S("wounds", { name: tr("frostgrave.UI.HeridasEnFrostgrave"), hint: tr("frostgrave.UI.ReglaOpcionalCon4DeSalud"), type: Boolean, default: true, onChange: () => { for (const a of game.actors) a.isFigure && a.reset(); } });
+  S("blackMarket", { name: tr("frostgrave.UI.MercadoNegroEnFrostgrave"), hint: tr("frostgrave.UI.ReglaOpcionalLaOfertaDeObjetos"), type: Boolean, default: false });
+  S("autoEnd", { scope: "client", name: tr("frostgrave.UI.TerminarSolo"), hint: tr("frostgrave.UI.AcabaLaActivacionCuandoNoQuedan"), type: Boolean, default: false });
+  S("fastShots", { scope: "client", name: tr("frostgrave.UI.DisparoRapido"), hint: tr("frostgrave.UI.SiSoloHayUnBlancoPosible"), type: Boolean, default: false });
+  S("fastAI", { name: tr("frostgrave.UI.CriaturasVeloces"), hint: tr("frostgrave.UI.ReduceLaPausaEntreLasCriaturas"), type: Boolean, default: false });
+  S("badges", { scope: "client", name: tr("frostgrave.UI.AnillosEnLasFichas"), hint: tr("frostgrave.UI.ColorDeBandaSaludYEstados"), type: Boolean, default: true, onChange: () => B.refreshBadges() });
+  S("base", { name: tr("frostgrave.UI.Peanas"), hint: tr("frostgrave.UI.LosManualesAdmitenPeanasDe25"), type: String, choices: { 32: "32 mm (1,25″)", 28: "28 mm (1,1″)", 25: "25 mm (1″)" }, default: "32", onChange: resize });
   S("squad", { scope: "client", config: false, type: Boolean, default: true, onChange: () => M.draw() });
   S("scenarios", { config: false, type: Array, default: [], onChange: () => { syncCustom(); refresh(); } });
   S("campaigns", { config: false, type: Array, default: [], onChange: refresh });
@@ -48,31 +49,31 @@ Hooks.once("init", () => {
   Object.assign(CONFIG.Item.dataModels, { gear: D.GearData, power: D.PowerData, trait: D.TraitData, injury: D.InjuryData, effect: D.EffectData });
   const bars = { bar: ["health"], value: [] };
   CONFIG.Actor.trackableAttributes = { caster: bars, soldier: bars, creature: bars, band: { bar: [], value: ["gold"] }, loot: { bar: [], value: [] } };
-  CONFIG.Actor.typeLabels = { caster: "Mago, aprendiz u oficial", soldier: "Soldado", creature: "Criatura", band: "Banda o tripulación", loot: "Contador de tesoro o botín" };
-  CONFIG.Item.typeLabels = { gear: "Equipo u objeto", power: "Hechizo o poder", trait: "Rasgo", injury: "Lesión permanente", effect: "Efecto" };
+  CONFIG.Actor.typeLabels = { caster: tr("frostgrave.UI.MagoAprendizUOficial"), soldier: tr("frostgrave.UI.Soldado"), creature: tr("frostgrave.UI.Criatura"), band: tr("frostgrave.UI.BandaOTripulacion"), loot: tr("frostgrave.UI.ContadorDeTesoroOBotin") };
+  CONFIG.Item.typeLabels = { gear: tr("frostgrave.UI.EquipoUObjeto"), power: tr("frostgrave.UI.HechizoOPoder"), trait: tr("frostgrave.UI.Rasgo"), injury: tr("frostgrave.UI.LesionPermanente"), effect: tr("frostgrave.UI.Efecto") };
   const { Actors, Items } = foundry.documents.collections, V1A = foundry.appv1?.sheets?.ActorSheet, V1I = foundry.appv1?.sheets?.ItemSheet;
   if (V1A) Actors.unregisterSheet("core", V1A);
   if (V1I) Items.unregisterSheet("core", V1I);
-  Actors.registerSheet(ID, FigureSheet, { types: ["caster", "soldier", "creature"], makeDefault: true, label: "Figura" });
-  Actors.registerSheet(ID, BandSheet, { types: ["band"], makeDefault: true, label: "Banda" });
-  Actors.registerSheet(ID, LootSheet, { types: ["loot"], makeDefault: true, label: "Contador" });
-  Items.registerSheet(ID, GearSheet, { makeDefault: true, label: "Objeto" });
+  Actors.registerSheet(ID, FigureSheet, { types: ["caster", "soldier", "creature"], makeDefault: true, label: tr("frostgrave.UI.Figura") });
+  Actors.registerSheet(ID, BandSheet, { types: ["band"], makeDefault: true, label: tr("frostgrave.UI.Banda") });
+  Actors.registerSheet(ID, LootSheet, { types: ["loot"], makeDefault: true, label: tr("frostgrave.UI.Contador") });
+  Items.registerSheet(ID, GearSheet, { makeDefault: true, label: tr("frostgrave.UI.Objeto") });
 
   const font = (n, f, w = "400") => (CONFIG.fontDefinitions[n] ??= { editor: true, fonts: [] }).fonts.push({ urls: [`systems/${ID}/fonts/${f}.woff2`], weight: w });
   font("IM Fell English SC", "im-fell-english-sc-400"); font("Alegreya", "alegreya-400"); font("Alegreya", "alegreya-700", "700"); font("Aldrich", "aldrich-400");
-  font("Archivo Narrow", "archivo-narrow-400"); font("Archivo Narrow", "archivo-narrow-700", "700"); font("Barlow Condensed", "barlow-condensed-400"); font("Barlow Condensed", "barlow-condensed-700", "700");
+  font(tr("frostgrave.UI.ArchivoNarrow"), "archivo-narrow-400"); font(tr("frostgrave.UI.ArchivoNarrow"), "archivo-narrow-700", "700"); font(tr("frostgrave.UI.BarlowCondensed"), "barlow-condensed-400"); font(tr("frostgrave.UI.BarlowCondensed"), "barlow-condensed-700", "700");
 
   const key = (k, name, code, run, shift = true) => game.keybindings.register(ID, k, { name, editable: [{ key: code, modifiers: shift ? ["Shift"] : [] }], onDown: () => { run(); return true; } });
   const doIt = (k) => () => { if (M.selected()) M.action(k, {}); };
-  key("mover", "Mover la figura elegida", "KeyM", doIt("move")); key("combatir", "Combatir", "KeyF", doIt("fight")); key("disparar", "Disparar", "KeyD", doIt("shoot")); key("lanzar", "Lanzar hechizo o activar poder", "KeyH", doIt("power"));
-  key("recoger", "Recoger o desbloquear", "KeyR", doIt("loot")); key("activar", "Activar o acabar la activación", "KeyE", () => { const t = M.selected(); if (t) M.action(t.id === M.get().current ? "finish" : "activate", {}); });
-  key("mesa", "Mesa de guerra (director)", "KeyG", () => game.user.isGM && TableApp.open()); key("taller", "Taller de mapas y escenarios (director)", "KeyT", () => game.user.isGM && WorkshopApp.open()); key("campana", "Campaña", "KeyP", () => ChronicleApp.open()); key("ordenes", "Cumplir las órdenes", "KeyO", () => M.action("orders", {})); key("creador", "Creador de banda", "KeyC", () => new CreatorApp().render({ force: true }));
+  key("mover", tr("frostgrave.UI.MoverLaFiguraElegida"), "KeyM", doIt("move")); key("combatir", "Combatir", "KeyF", doIt("fight")); key("disparar", "Disparar", "KeyD", doIt("shoot")); key("lanzar", tr("frostgrave.UI.LanzarHechizoOActivarPoder"), "KeyH", doIt("power"));
+  key("recoger", tr("frostgrave.UI.RecogerODesbloquear"), "KeyR", doIt("loot")); key("activar", tr("frostgrave.UI.ActivarOAcabarLaActivacion"), "KeyE", () => { const t = M.selected(); if (t) M.action(t.id === M.get().current ? "finish" : "activate", {}); });
+  key("mesa", tr("frostgrave.UI.MesaDeGuerraDirector"), "KeyG", () => game.user.isGM && TableApp.open()); key("taller", tr("frostgrave.UI.TallerDeMapasYEscenariosDirector"), "KeyT", () => game.user.isGM && WorkshopApp.open()); key("campana", tr("frostgrave.UI.Campana"), "KeyP", () => ChronicleApp.open()); key("ordenes", tr("frostgrave.UI.CumplirLasOrdenes"), "KeyO", () => M.action("orders", {})); key("creador", tr("frostgrave.UI.CreadorDeBanda"), "KeyC", () => new CreatorApp().render({ force: true }));
   hookChat();
   hookDice();
   hookDrops();
   hookChronicle();
   game.frostgrave = { CreatorApp, TableApp, WorkshopApp, ChronicleApp, GuideApp, createTable, M, B, A, C };
-  registrarSoporte({ id: ID, tipo: "system", titulo: "Frostgrave y Stargrave", repo: REPO });
+  registrarSoporte({ id: ID, tipo: "system", titulo: tr("frostgrave.UI.FrostgraveYStargrave"), repo: REPO });
 });
 Hooks.once("ready", () => {
   hookSocket();
@@ -81,7 +82,7 @@ Hooks.once("ready", () => {
   paint();
   if (game.user.isGM && !game.actors.some((a) => a.type === "band")) { CreatorHint(); }
 });
-const CreatorHint = () => ui.notifications.info("Crea una banda con Mayús + C y prepara la mesa con Mayús + G.");
+const CreatorHint = () => ui.notifications.info(tr("frostgrave.UI.CreaUnaBandaConMayusC"));
 
 /* ───────── Fichas ───────── */
 Hooks.on("preCreateToken", (t) => { if (!t.actor || !(t.actor.isFigure || t.actor.type === "loot") || t.parent?.grid?.units !== "in") return; const w = B.widthOf(t.actor), d = ((t.width - w) * t.parent.grid.size) / 2; t.updateSource({ width: w, height: w, x: Math.round(t.x + d), y: Math.round(t.y + d) }); });
@@ -114,7 +115,7 @@ Hooks.on("preDeleteActor", (a) => {
   if (a.type !== "band" || a._fgSure || !game.user.isGM) return;
   const n = a.members.length;
   if (!n) return;
-  (async () => { const { ask } = await import("./ui.mjs"); const r = await ask("Borrar banda", `<p>${n} figuras pertenecen a esta banda.</p>`, { g: a.system.game, buttons: [["todo", "Borrar todo"], ["solo", "Solo la banda"], ["no", "Cancelar"]] }); if (!r || r.action === "no") return; const m = a.members.map((x) => x.id); a._fgSure = true; if (r.action === "todo") await Actor.deleteDocuments(m); await a.delete(); })();
+  (async () => { const { ask } = await import("./ui.mjs"); const r = await ask(tr("frostgrave.UI.BorrarBanda"), `<p>${tr("frostgrave.UI.NFigurasPertenecenAEstaBanda", { n })}</p>`, { g: a.system.game, buttons: [["todo", tr("frostgrave.UI.BorrarTodo")], ["solo", tr("frostgrave.UI.SoloLaBanda")], ["no", "Cancelar"]] }); if (!r || r.action === "no") return; const m = a.members.map((x) => x.id); a._fgSure = true; if (r.action === "todo") await Actor.deleteDocuments(m); await a.delete(); })();
   return false;
 });
 /* ───────── Barra lateral y controles ───────── */
@@ -133,7 +134,7 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (el.querySelector(".fg-side")) return;
   const d = document.createElement("div");
   d.className = `fg-side ${theme()}`;
-  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">Crear banda</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">Mesa de guerra</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">Campaña</button><button type="button" data-k="g"><img src="${icon("scroll-unfurled")}" alt="">Guía</button>`;
+  d.innerHTML = `<button type="button" data-k="c"><img src="${icon("three-friends")}" alt="">${tr("frostgrave.UI.CrearBanda")}</button>${game.user.isGM ? `<button type="button" data-k="t"><img src="${icon("treasure-map")}" alt="">${tr("frostgrave.UI.MesaDeGuerra")}</button>` : ""}<button type="button" data-k="p"><img src="${icon("open-book")}" alt="">${tr("frostgrave.UI.Campana")}</button><button type="button" data-k="g"><img src="${icon("scroll-unfurled")}" alt="">${tr("frostgrave.UI.Guia")}</button>`;
   d.addEventListener("click", (e) => { const k = e.target.closest("button")?.dataset.k; if (k === "c") new CreatorApp().render({ force: true }); if (k === "t") TableApp.open(); if (k === "p") ChronicleApp.open(); if (k === "g") GuideApp.open(); });
   el.querySelector(".directory-header")?.append(d);
 });

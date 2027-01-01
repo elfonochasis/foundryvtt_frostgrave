@@ -1,5 +1,6 @@
 /** Diálogos, chat y dados con el aspecto de cada ambientación. */
 import { ID, icon, esc } from "./config.mjs";
+import { t as tr } from "./i18n.mjs";
 const { DialogV2 } = foundry.applications.api;
 export const setting = (k) => game.settings.get(ID, k);
 export const theme = (g) => `fgt fgt-${g ?? setting("game")}`;
@@ -23,7 +24,7 @@ export async function ask(title, content, { g, buttons = [["ok", "Aceptar"]], wi
   }).catch(() => null);
   return r ? dead : null;
 }
-export const confirm = async (title, content, o = {}) => (await ask(title, `<p>${content}</p>`, { ...o, buttons: [["si", "Sí"], ["no", "No"]] }))?.action === "si";
+export const confirm = async (title, content, o = {}) => (await ask(title, `<p>${content}</p>`, { ...o, buttons: [["si", tr("frostgrave.UI.Si2")], ["no", "No"]] }))?.action === "si";
 /** Lista de opciones [{value, label, img, hint, disabled}]. */
 export async function pick(title, options, { g, intro = "", width = 440 } = {}) {
   if (!options.length) return null;
@@ -49,12 +50,12 @@ export async function d20(g) {
 export const face = (n, cls = "") => `<span class="fg-die${n === 20 ? " crit" : n === 1 ? " fumble" : ""} ${cls}" title="1d20"><b>${n}</b></span>`;
 /** Línea «dado + modificadores = total» con el desglose a la vista. */
 export const line = (name, die, parts, total, cls = "") =>
-  `<div class="fg-roll ${cls}">${face(die)}<div class="fg-who"><b>${esc(name)}</b><small>${parts.filter(([, v]) => v).map(([l, v]) => `${esc(l)} ${v > 0 ? "+" : "−"}${Math.abs(v)}`).join(" · ") || "sin modificadores"}</small></div><span class="fg-total">${total}</span></div>`;
+  `<div class="fg-roll ${cls}">${face(die)}<div class="fg-who"><b>${esc(name)}</b><small>${parts.filter(([, v]) => v).map(([l, v]) => `${esc(l)} ${v > 0 ? "+" : "−"}${Math.abs(v)}`).join(" · ") || tr("frostgrave.UI.SinModificadores")}</small></div><span class="fg-total">${total}</span></div>`;
 export const btn = (action, label, data = {}, ic = "") => `<button type="button" data-fg="${action}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")}>${ic ? `<img src="${icon(ic)}" alt="">` : ""}${esc(label)}</button>`;
 export async function say({ g, title, sub = "", img = "", body = "", rolls = [], buttons = [], tone = "", actor = null, whisper, flags = {} }) {
   g ??= actor?.system?.game ?? setting("game");
   const content = `<div class="fg-card ${theme(g)} ${tone}"><header>${img ? `<img src="${esc(img)}" alt="">` : ""}<div><h3>${esc(title)}</h3>${sub ? `<small>${esc(sub)}</small>` : ""}</div></header><section>${body}</section>${buttons.length ? `<footer>${buttons.join("")}</footer>` : ""}</div>`;
-  const speaker = actor ? ChatMessage.getSpeaker({ actor, token: actor.token ?? undefined }) : { alias: "Frostgrave" };
+  const speaker = actor ? ChatMessage.getSpeaker({ actor, token: actor.token ?? undefined }) : { alias: tr("frostgrave.UI.Frostgrave") };
   return ChatMessage.create({ content, speaker, rolls, whisper, ...(rolls.length ? { sound: CONFIG.sounds?.dice } : {}), flags: { [ID]: { game: g, ...flags } } });
 }
 export const CHAT = {};
@@ -85,10 +86,10 @@ export function hookChat() {
 /** Colores de dado para Dice So Nice, uno por ambientación. */
 export function hookDice() {
   Hooks.once("diceSoNiceReady", (dsn) => {
-    const add = (k, d) => dsn.addColorset({ name: `fg-${k}`, category: "Frostgrave y Stargrave", ...d }, "default");
-    add("fg2", { description: "Hielo de Felstad", foreground: "#ffffff", background: ["#2f6ea5", "#1c5187", "#4a8cc2"], outline: "#0b2947", edge: "#ffc13b", texture: "ice", material: "glass", font: "Alegreya" });
-    add("fg1", { description: "Tinta sobre hielo", foreground: "#17161b", background: ["#f7f9fd", "#e8edf7"], outline: "none", edge: "#9399ad", texture: "marble", material: "plastic", font: "Alegreya" });
-    add("sg", { description: "Chapa de nave", foreground: "#15191c", background: ["#cfd1d4", "#b9bec2"], outline: "none", edge: "#456673", texture: "metal", material: "metal", font: "Aldrich" });
+    const add = (k, d) => dsn.addColorset({ name: `fg-${k}`, category: tr("frostgrave.UI.FrostgraveYStargrave"), ...d }, "default");
+    add("fg2", { description: tr("frostgrave.UI.HieloDeFelstad"), foreground: "#ffffff", background: ["#2f6ea5", "#1c5187", "#4a8cc2"], outline: "#0b2947", edge: "#ffc13b", texture: "ice", material: "glass", font: "Alegreya" });
+    add("fg1", { description: tr("frostgrave.UI.TintaSobreHielo"), foreground: "#17161b", background: ["#f7f9fd", "#e8edf7"], outline: "none", edge: "#9399ad", texture: "marble", material: "plastic", font: "Alegreya" });
+    add("sg", { description: tr("frostgrave.UI.ChapaDeNave"), foreground: "#15191c", background: ["#cfd1d4", "#b9bec2"], outline: "none", edge: "#456673", texture: "metal", material: "metal", font: "Aldrich" });
   });
 }
 /** Conserva desplazamiento y foco cuando una ventana se repinta. */

@@ -1,3 +1,4 @@
+import { registraDatos } from "../i18n.mjs";
 /**
  * Hechizos de Frostgrave, primera (fg1) y segunda edición (fg2).
  * Las descripciones son resúmenes propios; el texto completo está en el manual.
@@ -315,3 +316,5 @@ export const SCHOOLS = {
   taumaturgo: { name: "Taumaturgo", en: "Thaumaturge", img: "sun-priest", al: ["ilusionista", "runico", "adivino"], op: "necromante", desc: "Sanador y protector que bebe de la energía positiva." },
 };
 export const penalty = (own, school) => (school === own || school === "todas" ? 0 : SCHOOLS[own].al.includes(school) ? 2 : SCHOOLS[own].op === school ? 6 : 4);
+
+registraDatos({ S, SCHOOLS });

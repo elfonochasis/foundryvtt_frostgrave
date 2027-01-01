@@ -1,3 +1,4 @@
+import { registraDatos } from "../i18n.mjs";
 /** Datos de Stargrave. Los resúmenes son propios; el texto completo está en el manual. */
 
 /* ───────── Equipo general ───────── */
@@ -288,3 +289,5 @@ export const XP = { cap: 300, rows: [["partida", 30, "Partida jugada con la trip
 export const LEVELUP = { move: 7, fight: 6, shoot: 6, will: 8, health: 25, min: 4 };
 /** Mejora según la última cifra del nivel. */
 export const improvement = (level) => ({ 2: "stat", 7: "stat", 5: "poder", 0: "ambas" })[level % 10] ?? "activacion";
+
+registraDatos({ GEAR, SOLDIERS, BACKGROUNDS, P, TRAITS, SPIT, CREATURES, TECH1, TECH2, ARTEFACTS, SHIP, INJURIES, XP });

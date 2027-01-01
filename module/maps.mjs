@@ -4,6 +4,7 @@ import * as G from "./geometry.mjs";
 import * as B from "./board.mjs";
 import { flag } from "./board.mjs";
 import { art, artFor, artSrc } from "./scenery.mjs";
+import { t as tr, registraDatos } from "./i18n.mjs";
 
 const PX = 100; // píxeles por pulgada
 export const GROUNDS = { fg2: [["mesa-hielo", "Plaza nevada"], ["mesa-lago", "Lago helado"], ["mesa-avenida", "Gran avenida"]], fg1: [["mesa-ruinas", "Calles embarradas"], ["mesa-paramo", "Páramo"], ["mesa-patio", "Patio con hiedra"]], sg: [["mesa-puerto", "Puerto espacial"], ["mesa-nave", "Cubierta de nave"], ["mesa-desierto", "Desierto rojo"]] };
@@ -13,8 +14,8 @@ const level = () => Scene.implementation.metadata?.defaultLevelId;
 export async function createTable(g, { w = 3, h = w, ground = GROUNDS[g][0][0], name = "" } = {}) {
   const bg = groundSrc(ground), L = level();
   const s = await Scene.implementation.create({
-    name: name || `${GAMES[g].short}: mesa de ${w} × ${h} pies`, width: w * 12 * PX, height: h * 12 * PX, padding: 0.08,
-    ...(L ? { levels: [{ _id: L, name: "Mesa", background: { src: bg, color: "#1b2228" } }], initialLevel: L } : { background: { src: bg }, backgroundColor: "#1b2228" }),
+    name: name || tr("frostgrave.UI.ShortMesaDeWHPies", { short: GAMES[g].short, w, h }), width: w * 12 * PX, height: h * 12 * PX, padding: 0.08,
+    ...(L ? { levels: [{ _id: L, name: tr("frostgrave.UI.Mesa"), background: { src: bg, color: "#1b2228" } }], initialLevel: L } : { background: { src: bg }, backgroundColor: "#1b2228" }),
     grid: { type: 0, size: PX, distance: 1, units: "in", alpha: 0 }, tokenVision: false, fog: L ? { mode: 0 } : { exploration: false }, environment: { globalLight: { enabled: true } }, flags: { [ID]: { table: g, ground } },
   });
   await s.view();
@@ -22,9 +23,9 @@ export async function createTable(g, { w = 3, h = w, ground = GROUNDS[g][0][0], 
 }
 /** Escala de la escena abierta comparada con la que esperan las reglas. */
 export function scaleCheck() {
-  if (!canvas.scene) return { ok: false, text: "Sin escena abierta" };
+  if (!canvas.scene) return { ok: false, text: tr("frostgrave.UI.SinEscenaAbierta") };
   const k = B.ppi(), T = B.table(), w = T.x1 - T.x0, h = T.y1 - T.y0, ok = canvas.scene.grid.units === "in" && k >= 40 && w >= 20 && h >= 20;
-  return { ok, w, h, k, text: `${w.toFixed(0)} × ${h.toFixed(0)}″ (${(w / 12).toFixed(1)} × ${(h / 12).toFixed(1)} pies), ${Math.round(k)} px por pulgada` };
+  return { ok, w, h, k, text: tr("frostgrave.UI.PP2P3P4PiesK", { p: w.toFixed(0), p2: h.toFixed(0), p3: (w / 12).toFixed(1), p4: (h / 12).toFixed(1), k: Math.round(k) }) };
 }
 /** Ajusta la escala de la escena abierta para que su lado mayor mida los pies indicados. */
 export const fitScale = (feet) => { const r = canvas.dimensions.sceneRect; return canvas.scene.update({ grid: { type: 0, size: Math.max(50, Math.round(Math.max(r.width, r.height) / (feet * 12))), distance: 1, units: "in" }, [`flags.${ID}.table`]: flag(canvas.scene).table ?? game.settings.get(ID, "game") }); };
@@ -48,29 +49,29 @@ const house = (p, a, w, h) => { const g = 1.6, T = 0.45, lx = (w - g) / 2, ly = 
 /** Catálogo: nombre, grupo, icono y make(punto, grados, tamaño, semilla) → [{poly, key, piece}]. */
 export const KIT = {
   muro: ["Muro recto", "Construcciones", "stone-wall", (p, a, z) => [wall(p, a, 0, 0, 4 * z, 0.5)]],
-  esquina: ["Esquina en ruinas", "Construcciones", "broken-wall", (p, a, z) => [decor("rincon", at(p, a, 0.1 * z, 0.35 * z), a, z, 3.2, 2.8, "Suelo de ruina", -10), wall(p, a, 0, -1.5 * z, 4 * z, 0.5), wall(p, a, -2 * z + 0.25, 0.25, 0.5, 3 * z)]],
+  esquina: ["Esquina en ruinas", "Construcciones", "broken-wall", (p, a, z) => [decor("rincon", at(p, a, 0.1 * z, 0.35 * z), a, z, 3.2, 2.8, tr("frostgrave.UI.SueloDeRuina"), -10), wall(p, a, 0, -1.5 * z, 4 * z, 0.5), wall(p, a, -2 * z + 0.25, 0.25, 0.5, 3 * z)]],
   casa: ["Casa con puertas", "Construcciones", "house", (p, a, z) => [decor("piso", p, a, z, 4.5, 3.9, "Interior", -10), ...house(p, a, 5 * z, 4.4 * z)]],
-  edificio: ["Edificio macizo", "Construcciones", "barn", (p, a, z) => [bit(G.box(p, 4 * z, 3 * z, a), "edificio", { block: true, height: 3, name: "Edificio" })]],
-  torre: ["Torre", "Construcciones", "stone-tower", (p, a, z) => [bit(B.circlePoly(p, 1.6 * z, 20), "edificio", { block: true, height: 6, name: "Torre" })]],
-  columna: ["Columna", "Construcciones", "ionic-column", (p, a, z) => [bit(B.circlePoly(p, 0.5 * z, 14), "ruina", { block: true, height: 3, name: "Columna alta" })]],
-  bajo: ["Muro bajo", "Obstáculos", "brick-wall", (p, a, z) => [bit(G.box(p, 3 * z, 0.5, a), "bajo", { height: 1, cover: "pesada", name: "Muro bajo" })]],
-  cajas: ["Cajas", "Obstáculos", "wooden-crate", (p, a, z) => [bit(G.box(p, 1.4 * z, 1 * z, a), "puente", { height: 1, cover: "pesada", name: "Cajas" })]],
-  contenedor: ["Contenedor", "Obstáculos", "cargo-crate", (p, a, z) => [bit(G.box(p, 4 * z, 1.8 * z, a), "edificio", { block: true, height: 2, name: "Contenedor" })]],
-  escombro: ["Terreno difícil", "Suelo", "stone-pile", (p, a, z, s) => [patch("escombro", "escombro", p, a, 2, z, s, 3, { rough: true, name: "Terreno difícil" })]],
-  maleza: ["Maleza", "Suelo", "high-grass", (p, a, z, s) => [patch("maleza", "maleza", p, a, 1.4, z, s, 3, { rough: true, cover: "ligera", name: "Maleza" })]],
-  vado: ["Agua poco profunda", "Suelo", "wave-crest", (p, a, z, s) => [patch("vado", "agua", p, a, 2.4, z, s, 2, { rough: true, name: "Agua poco profunda" })]],
-  agua: ["Agua profunda", "Suelo", "drowning", (p, a, z, s) => [patch("agua", "agua", p, a, 2.4, z, s, 2, { rough: true, deep: true, name: "Agua profunda" })]],
-  lava: ["Lava", "Suelo", "small-fire", (p, a, z, s) => [patch("lava", "lava", p, a, 1.8, z, s, 2, { lava: true, name: "Lava" })]],
+  edificio: ["Edificio macizo", "Construcciones", "barn", (p, a, z) => [bit(G.box(p, 4 * z, 3 * z, a), "edificio", { block: true, height: 3, name: tr("frostgrave.UI.Edificio") })]],
+  torre: ["Torre", "Construcciones", "stone-tower", (p, a, z) => [bit(B.circlePoly(p, 1.6 * z, 20), "edificio", { block: true, height: 6, name: tr("frostgrave.UI.Torre") })]],
+  columna: ["Columna", "Construcciones", "ionic-column", (p, a, z) => [bit(B.circlePoly(p, 0.5 * z, 14), "ruina", { block: true, height: 3, name: tr("frostgrave.UI.ColumnaAlta") })]],
+  bajo: ["Muro bajo", "Obstáculos", "brick-wall", (p, a, z) => [bit(G.box(p, 3 * z, 0.5, a), "bajo", { height: 1, cover: "pesada", name: tr("frostgrave.UI.MuroBajo") })]],
+  cajas: ["Cajas", "Obstáculos", "wooden-crate", (p, a, z) => [bit(G.box(p, 1.4 * z, 1 * z, a), "puente", { height: 1, cover: "pesada", name: tr("frostgrave.UI.Cajas") })]],
+  contenedor: ["Contenedor", "Obstáculos", "cargo-crate", (p, a, z) => [bit(G.box(p, 4 * z, 1.8 * z, a), "edificio", { block: true, height: 2, name: tr("frostgrave.UI.Contenedor") })]],
+  escombro: ["Terreno difícil", "Suelo", "stone-pile", (p, a, z, s) => [patch("escombro", "escombro", p, a, 2, z, s, 3, { rough: true, name: tr("frostgrave.UI.TerrenoDificil") })]],
+  maleza: ["Maleza", "Suelo", "high-grass", (p, a, z, s) => [patch("maleza", "maleza", p, a, 1.4, z, s, 3, { rough: true, cover: "ligera", name: tr("frostgrave.UI.Maleza") })]],
+  vado: ["Agua poco profunda", "Suelo", "wave-crest", (p, a, z, s) => [patch("vado", "agua", p, a, 2.4, z, s, 2, { rough: true, name: tr("frostgrave.UI.AguaPocoProfunda") })]],
+  agua: ["Agua profunda", "Suelo", "drowning", (p, a, z, s) => [patch("agua", "agua", p, a, 2.4, z, s, 2, { rough: true, deep: true, name: tr("frostgrave.UI.AguaProfunda") })]],
+  lava: ["Lava", "Suelo", "small-fire", (p, a, z, s) => [patch("lava", "lava", p, a, 1.8, z, s, 2, { lava: true, name: tr("frostgrave.UI.Lava2") })]],
   plaza: ["Pavimento central", "Adornos", "circle", (p, a, z) => [decor("plaza", p, a, z, 9, 9, "Pavimento", -20)]],
   barriles: ["Barriles", "Adornos", "barrel", (p, a, z) => [decor("barriles", p, a, z, 1.2, 1.2, "Barriles")]],
   rocas: ["Rocas", "Adornos", "rock", (p, a, z) => [decor("rocas", p, a, z, 1.9, 1.5, "Rocas")]],
-  tronco: ["Árbol caído", "Adornos", "log", (p, a, z) => [decor("tronco", p, a, z, 2.6, 1, "Árbol caído")], ["fg2", "fg1"]],
+  tronco: ["Árbol caído", "Adornos", "log", (p, a, z) => [decor("tronco", p, a, z, 2.6, 1, tr("frostgrave.UI.ArbolCaido"))], ["fg2", "fg1"]],
   tocon: ["Tocones", "Adornos", "stump", (p, a, z) => [decor("tocon", p, a, z, 1.8, 1.1, "Tocones")], ["fg2", "fg1"]],
   hoguera: ["Hoguera", "Adornos", "campfire", (p, a, z) => [decor("hoguera", p, a, z, 1.7, 2, "Hoguera")], ["fg2", "fg1"]],
   obelisco: ["Obelisco", "Adornos", "obelisk", (p, a, z) => [decor("obelisco", p, a, z, 1.5, 1.5, "Obelisco")], ["fg2", "fg1"]],
   generador: ["Generador", "Adornos", "power", (p, a, z) => [decor("generador", p, a, z, 1.9, 0.9, "Generador")], ["sg"]],
-  tuberias: ["Tuberías", "Adornos", "pipes", (p, a, z) => [decor("tuberias", p, a, z, 2.6, 1.1, "Tuberías")], ["sg"]],
-  neumaticos: ["Neumáticos", "Adornos", "tyre", (p, a, z) => [decor("neumaticos", p, a, z, 1.3, 1.2, "Neumáticos")], ["sg"]],
+  tuberias: ["Tuberías", "Adornos", "pipes", (p, a, z) => [decor("tuberias", p, a, z, 2.6, 1.1, tr("frostgrave.UI.Tuberias"))], ["sg"]],
+  neumaticos: ["Neumáticos", "Adornos", "tyre", (p, a, z) => [decor("neumaticos", p, a, z, 1.3, 1.2, tr("frostgrave.UI.Neumaticos"))], ["sg"]],
   carga: ["Carga suelta", "Adornos", "cargo", (p, a, z) => [decor("carga", p, a, z, 1.7, 1.1, "Carga")], ["sg"]],
 };
 /** Piezas que existen en una ambientación. */
@@ -106,9 +107,9 @@ export async function generate(g, { plan = "ruinas", density = 1, mirror = false
   if (plan === "canal") {
     const w = 3.2, gaps = [0.25, 0.75].map((f) => T.x0 + W * f), cuts = [T.x0, ...gaps.flatMap((x) => [x - 1.2, x + 1.2]), T.x1];
     // el agua se ve de lado a lado; bajo cada puente no cuenta como terreno
-    out.push({ ...bit(G.box(c, W, w), "agua", { decor: true, name: "Cauce" }), sort: -30 });
-    for (let i = 0; i < cuts.length; i += 2) out.push({ ...bit(G.box({ x: (cuts[i] + cuts[i + 1]) / 2, y: c.y }, cuts[i + 1] - cuts[i], w), "agua", { rough: true, name: "Canal" }, []), sort: -29 });
-    for (const x of gaps) out.push(bit(G.box({ x, y: c.y }, 2.4, w + 1), "puente", { name: "Puente" }));
+    out.push({ ...bit(G.box(c, W, w), "agua", { decor: true, name: tr("frostgrave.UI.Cauce") }), sort: -30 });
+    for (let i = 0; i < cuts.length; i += 2) out.push({ ...bit(G.box({ x: (cuts[i] + cuts[i + 1]) / 2, y: c.y }, cuts[i + 1] - cuts[i], w), "agua", { rough: true, name: tr("frostgrave.UI.Canal") }, []), sort: -29 });
+    for (const x of gaps) out.push(bit(G.box({ x, y: c.y }, 2.4, w + 1), "puente", { name: tr("frostgrave.UI.Puente") }));
     for (let x = T.x0; x <= T.x1; x += 2) used.push({ x, y: c.y, r: w / 2 + 0.5 });
   }
   if (plan === "calles") {
@@ -146,14 +147,14 @@ export function capture() {
   };
 }
 export const piecesToDrawings = (list) => { const c = B.center(); return (list ?? []).map((p) => { const poly = []; for (let i = 0; i < p.pts.length; i += 2) poly.push({ x: c.x + p.pts[i], y: c.y + p.pts[i + 1] }); const { key: _k, ...piece } = p.piece ?? {}; return B.drawingData(poly, p.key, piece, { text: p.text, sort: p.sort }); }); };
-export const blank = (g) => ({ game: g, slug: `propio-${foundry.utils.randomID(8)}`, custom: true, name: "Escenario nuevo", roll: [0, 0], page: "", setup: "", rules: [], xp: [], loot: "", std: "todo", layout: [], pieces: [], events: [], target: "centro" });
+export const blank = (g) => ({ game: g, slug: `propio-${foundry.utils.randomID(8)}`, custom: true, name: tr("frostgrave.UI.EscenarioNuevo"), roll: [0, 0], page: "", setup: "", rules: [], xp: [], loot: "", std: "todo", layout: [], pieces: [], events: [], target: "centro" });
 const WHEN = ["inicio", "iniciativa", "recoger", "criaturas", "fin", "manual"];
 /** Descarta lo que no se entiende de un escenario importado; devuelve null si no es utilizable. */
 export function clean(s) {
   if (!s || !CAT[s.game] || typeof s.name !== "string") return null;
   const g = s.game, text = (v, n = 2000) => String(v ?? "").slice(0, n), num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d), arr = (v) => (Array.isArray(v) ? v : []), known = (k) => CAT[g].creatures.some((c) => c.slug === k);
   return {
-    ...blank(g), slug: /^propio-\w+$/.test(s.slug) ? s.slug : blank(g).slug, name: text(s.name, 120) || "Sin nombre", setup: text(s.setup, 4000), rules: arr(s.rules).map((r) => text(r)).filter(Boolean), loot: text(s.loot), std: ["todo", "sinCentral", "no"].includes(s.std) ? s.std : "todo", target: s.target === "botin" ? "botin" : "centro",
+    ...blank(g), slug: /^propio-\w+$/.test(s.slug) ? s.slug : blank(g).slug, name: text(s.name, 120) || tr("frostgrave.UI.SinNombre"), setup: text(s.setup, 4000), rules: arr(s.rules).map((r) => text(r)).filter(Boolean), loot: text(s.loot), std: ["todo", "sinCentral", "no"].includes(s.std) ? s.std : "todo", target: s.target === "botin" ? "botin" : "centro",
     xp: arr(s.xp).filter(Array.isArray).map(([v, t, m]) => [num(v), text(t, 300), ...(num(m) > 0 ? [num(m)] : [])]),
     layout: arr(s.layout).filter((l) => Array.isArray(l) && ((l[0] === "c" && known(l[3])) || (l[0] === "t" && ["tesoro", "central", "datos", "fisico"].includes(l[3])))).map((l) => [l[0], num(l[1]), num(l[2]), l[3]]),
     pieces: arr(s.pieces).filter((p) => Array.isArray(p?.pts) && p.pts.length >= 6 && p.pts.every(Number.isFinite)).map((p) => ({ pts: p.pts, key: text(p.key, 20), piece: p.piece && typeof p.piece === "object" ? p.piece : {}, text: text(p.text, 60), ...(num(p.sort) < 0 ? { sort: num(p.sort) } : {}) })),
@@ -170,3 +171,5 @@ export function syncCustom() {
 }
 export const saveScenario = (s) => { const x = clean(s), l = customs(), i = l.findIndex((y) => y.slug === x.slug); if (i < 0) l.push(x); else l[i] = x; return game.settings.set(ID, "scenarios", l); };
 export const dropScenario = (slug) => game.settings.set(ID, "scenarios", customs().filter((s) => s.slug !== slug));
+
+registraDatos({ GROUNDS, WALL, KIT, PLANS });

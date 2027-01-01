@@ -1,3 +1,4 @@
+import { registraDatos } from "../i18n.mjs";
 /**
  * Escenarios de los tres manuales, resumidos con palabras propias.
  * layout: piezas que coloca el sistema, en pulgadas desde el centro de la mesa.
@@ -60,3 +61,5 @@ export const SCENARIOS = [
 ];
 export const scenariosOf = (game) => SCENARIOS.filter((s) => s.game === game);
 export const randomScenario = (game, d) => scenariosOf(game).find((s) => d >= s.roll[0] && d <= s.roll[1]);
+
+registraDatos({ SCENARIOS });
