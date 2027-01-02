@@ -149,7 +149,7 @@ const label = (txt, x, y, color) => { const t = new PIXI.Text(txt, { fontFamily:
 /** Bucle de colocación. draw(g, p, add) pinta; click(p, ev) devuelve un resultado, o undefined para seguir. */
 function tool({ hint, draw, click, back, press }) {
   cancelTool();
-  const view = canvas.app.view ?? canvas.app.canvas, box = new PIXI.Container(), g = new PIXI.Graphics();
+  const view = canvas.app.view, box = new PIXI.Container(), g = new PIXI.Graphics();
   box.eventMode = "none";
   box.addChild(g);
   box.zIndex = 1200; // por encima de las fichas

@@ -141,7 +141,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 export function capture() {
   const c = B.center(), T = B.table(), rel = (p) => [r2(p.x - c.x), r2(p.y - c.y)];
   return {
-    table: { w: r2((T.x1 - T.x0) / 12), h: r2((T.y1 - T.y0) / 12), ground: flag(canvas.scene).ground ?? canvas.scene.background?.src ?? "" },
+    table: { w: r2((T.x1 - T.x0) / 12), h: r2((T.y1 - T.y0) / 12), ground: flag(canvas.scene).ground ?? (canvas.level ?? canvas.scene).background?.src ?? "" },
     pieces: B.pieces().map((p) => ({ pts: p.poly.flatMap(rel), key: p.key, piece: { ...flag(p.doc).piece, key: undefined }, text: p.doc.text ?? "", ...(p.doc.sort < 0 ? { sort: p.doc.sort } : {}) })),
     layout: [...B.figures().filter((t) => t.actor.type === "creature" && !t.actor.system.band).map((t) => ["c", ...rel(B.posOf(t)), t.actor.system.kind]), ...B.loots().map((t) => ["t", ...rel(B.posOf(t)), t.actor.system.kind])],
   };

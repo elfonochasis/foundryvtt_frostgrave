@@ -51,7 +51,7 @@ export const VARIANTS = (k) => ART[k].n ?? 1;
 /* ───────── Dibujo ───────── */
 const SUN = { x: 0.17, y: 0.2 }; // pulgadas de sombra por pulgada de altura
 const shades = new Map();
-const load = (src) => { const f = foundry.canvas?.loadTexture ?? globalThis.loadTexture; return f ? f(src) : new Promise((ok, no) => { const t = PIXI.Texture.from(src); t.baseTexture.valid ? ok(t) : (t.baseTexture.once("loaded", () => ok(t)), t.baseTexture.once("error", no)); }); };
+const load = (src) => foundry.canvas.loadTexture(src);
 /** Silueta desenfocada de una imagen, a un sexto de su tamaño. */
 function shadeOf(n, tex) {
   if (shades.has(n)) return shades.get(n);

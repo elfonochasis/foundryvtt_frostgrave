@@ -53,9 +53,8 @@ Hooks.once("init", () => {
   CONFIG.Actor.trackableAttributes = { caster: bars, soldier: bars, creature: bars, band: { bar: [], value: ["gold"] }, loot: { bar: [], value: [] } };
   CONFIG.Actor.typeLabels = { caster: tr("frostgrave.UI.MagoAprendizUOficial"), soldier: tr("frostgrave.UI.Soldado"), creature: tr("frostgrave.UI.Criatura"), band: tr("frostgrave.UI.BandaOTripulacion"), loot: tr("frostgrave.UI.ContadorDeTesoroOBotin") };
   CONFIG.Item.typeLabels = { gear: tr("frostgrave.UI.EquipoUObjeto"), power: tr("frostgrave.UI.HechizoOPoder"), trait: tr("frostgrave.UI.Rasgo"), injury: tr("frostgrave.UI.LesionPermanente"), effect: tr("frostgrave.UI.Efecto") };
-  const { Actors, Items } = foundry.documents.collections, V1A = foundry.appv1?.sheets?.ActorSheet, V1I = foundry.appv1?.sheets?.ItemSheet;
-  if (V1A) Actors.unregisterSheet("core", V1A);
-  if (V1I) Items.unregisterSheet("core", V1I);
+  const { Actors, Items } = foundry.documents.collections;
+  if (game.release.generation < 14) { const { ActorSheet, ItemSheet } = foundry.appv1.sheets; Actors.unregisterSheet("core", ActorSheet); Items.unregisterSheet("core", ItemSheet); } // v13: solo ella registra hojas propias del núcleo
   Actors.registerSheet(ID, FigureSheet, { types: ["caster", "soldier", "creature"], makeDefault: true, label: tr("frostgrave.UI.Figura") });
   Actors.registerSheet(ID, BandSheet, { types: ["band"], makeDefault: true, label: tr("frostgrave.UI.Banda") });
   Actors.registerSheet(ID, LootSheet, { types: ["loot"], makeDefault: true, label: tr("frostgrave.UI.Contador") });
